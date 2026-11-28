@@ -87,7 +87,8 @@ presence/             phone-on-Wi-Fi home/away (needs PRESENCE_PHONE_MAC; not cu
 homeassistant/        HA config as code (helpers, templates, scripts, automations, dashboards, voice.json) + apply.py
 frontend/hub/         the Hub: plain HTML/CSS/JS on HA's websocket API, no build step; TV mode for the TV app
 tv-app/               Android TV app, native (Kotlin + Compose for TV): the Hub's cards as pages; tv-app/deploy builds and installs it
-bin/                  ha (REST CLI), check-commit (pre-commit guard), ha-mcp-headers, audiotee
+bin/                  ha (REST CLI), add-calendar (an iCal link from the clipboard), check-commit (pre-commit guard),
+                      ha-mcp-headers, audiotee
 tests/                python -m tests.<name>; node tests/widget_smoke.js
 ```
 
@@ -427,4 +428,15 @@ find). Testing takes over the TV screen, so ask first.
 - Help with legitimate use only (own media, public-domain / Creative Commons, Linux images); no piracy indexers or
   automated grabbing (Sonarr/Radarr/Prowlarr against pirate trackers). A VPN (gluetun in front of qBittorrent) is
   offered, not built: it needs the user's provider.
+
+## Calendars
+
+- The Hub (`calIds`) and the TV app take every `calendar.*` entity, so a new calendar in Home Assistant shows on both
+  with nothing else to change; the widget shows no calendar by design.
+- iCloud: CalDAV, from ICLOUD_USERNAME / ICLOUD_APP_PASSWORD via homeassistant.apply. Google (or any iCal link):
+  `bin/add-calendar <Name>` reads the private "Secret address in iCal format" from the clipboard and runs the
+  `remote_calendar` config flow over REST; the link is a credential, so never print it, log it or ask for it in chat.
+  It lives only in .storage/core.config_entries.
+- `remote_calendar` polls once a day (SCAN_INTERVAL); automations/calendar_refresh.json calls
+  homeassistant.update_entity on `integration_entities('remote_calendar')` every 15 minutes.
 

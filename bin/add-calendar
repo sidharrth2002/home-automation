@@ -1,0 +1,49 @@
+#!/usr/bin/env python3
+"""Add a calendar to Home Assistant (and so to the Hub and the TV) by its private iCal link, read from the clipboard.
+
+  bin/add-calendar Google        copy the link first, e.g. Google Calendar → Settings → your calendar →
+                                 Integrate calendar → "Secret address in iCal format"
+
+The link is a password to the calendar: it's read from the clipboard (pbpaste) and handed straight to Home
+Assistant's Remote calendar integration, never printed or written anywhere else. Home Assistant keeps it in its own
+storage (homeassistant/config/.storage, not in git). The calendar_refresh automation re-reads it every 15 minutes.
+"""
+import importlib.machinery
+import importlib.util
+import json
+import subprocess
+import sys
+import urllib.error
+from pathlib import Path
+
+# bin/ha's request() and token: the same .env TOKEN, the same Home Assistant
+_loader = importlib.machinery.SourceFileLoader("ha", str(Path(__file__).resolve().parent / "ha"))
+ha = importlib.util.module_from_spec(importlib.util.spec_from_loader("ha", _loader))
+_loader.exec_module(ha)
+
+
+def main():
+    if len(sys.argv) != 2:
+        sys.exit(__doc__)
+    name = sys.argv[1]
+    url = subprocess.run(["pbpaste"], capture_output=True, text=True).stdout.strip()
+    if url.startswith("webcal://"):
+        url = "https://" + url[len("webcal://"):]
+    if not url.startswith("https://") or " " in url or "\n" in url:
+        sys.exit("The clipboard doesn't hold a calendar link (https://… or webcal://…). Copy it and run this again.")
+    try:
+        flow = ha.request("/api/config/config_entries/flow", {"handler": "remote_calendar"})
+        done = ha.request(f"/api/config/config_entries/flow/{flow['flow_id']}",
+                          {"calendar_name": name, "url": url, "verify_ssl": True})
+    except urllib.error.HTTPError as e:
+        sys.exit(f"Home Assistant said {e.code}: {e.read().decode()[:200]}")
+    if done.get("type") == "create_entry":
+        print(f"added: {name} (shows on the Hub and the TV within a minute; refreshed every 15 minutes)")
+    elif done.get("type") == "abort":
+        sys.exit(f"not added: {done.get('reason')} (already_configured means that link is in already)")
+    else:
+        sys.exit(f"not added: {json.dumps(done.get('errors') or done.get('reason'))} (is the link right, and public to its holder?)")
+
+
+if __name__ == "__main__":
+    main()
