@@ -422,6 +422,9 @@ find). Testing takes over the TV screen, so ask first.
   Jellyfin's wizard via /Startup/* (remote access off) and libraries via /Library/VirtualFolders. Passwords in
   data/secrets/qbittorrent.json, jellyfin.json (0600); never print them. qBittorrent 409s on editing a category to
   the path it has, so unchanged ones are skipped.
+- Versions: Jellyfin 12.4 and qBittorrent 5.3.0 (linuxserver ls487). The Jellyfin Android TV app refuses old servers
+  ("Server uses version 10.10.3 which is not supported"), so keep Jellyfin current. qBittorrent 5.3's login answers
+  204 with no body (5.0: 200 "Ok."): `signed_in()` accepts both.
 - Server: Jellyfin on host networking (the TV app's UDP 7359 discovery) with /dev/dri + RENDER_GID for VAAPI;
   server/setup adds RENDER_GID, PUID, PGID. The TV signs in with Quick Connect. The TV app's Jellyfin tile shows only
   once the app is installed (TvApp.onlyIfInstalled; the manifest's <queries> must list the package).

@@ -47,7 +47,7 @@ services:
   # qBittorrent: add a torrent or magnet link at http://<this machine>:8090 (phone or laptop); finished downloads
   # move into Movies or Shows by category, or stay in downloads/. 6881 is the port other peers reach it on.
   qbittorrent:
-    image: lscr.io/linuxserver/qbittorrent:5.0.3
+    image: lscr.io/linuxserver/qbittorrent:5.3.0_v2.1.2-ls487
     container_name: qbittorrent
     restart: unless-stopped
     environment:
@@ -68,7 +68,7 @@ services:
   # Jellyfin: the library, streamed to the TV's Jellyfin app (and any browser: http://<this machine>:8096). It only
   # reads the library.
   jellyfin:
-    image: jellyfin/jellyfin:10.10.3
+    image: jellyfin/jellyfin:12.4
     container_name: jellyfin
     restart: unless-stopped
     environment:
