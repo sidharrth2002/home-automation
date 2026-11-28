@@ -6,6 +6,7 @@
   HUB_DEMO=1 ...     demo mode: made-up data, no Home Assistant connection (what the README's pictures use)
   HUB_QUERY=tv=1 ... extra query (tv=1 the TV layout, ambient=1 the screensaver); HUB_SCALE=2 sharper desktop shots
   HUB_SIZE=1440x1180 the desktop viewport
+  HUB_PHONE_H=845    the phone viewport's height (default 2200; a phone's own height shows its tab bar)
   HUB_CLIP="#invest #health" also capture just those elements, as <prefix>-<name>-<id>.png ("^#calendar": the page
                      from the top down to the end of that element, as <prefix>-<name>-top.png)
 
@@ -52,7 +53,8 @@ async def main(prefix, click=None):
             dw, dh = (int(v) for v in os.environ.get("HUB_SIZE", "1440x1180").split("x"))
             scale = float(os.environ.get("HUB_SCALE", "1"))
             logs = []
-            for name, w, h, mobile in (("desktop", dw, dh, False), ("phone", 390, 2200, True)):
+            ph = int(os.environ.get("HUB_PHONE_H", "2200"))
+            for name, w, h, mobile in (("desktop", dw, dh, False), ("phone", 390, ph, True)):
                 await cmd("Emulation.setDeviceMetricsOverride", width=w, height=h, deviceScaleFactor=2 if mobile else scale, mobile=mobile)
                 await cmd("Page.navigate", url=URL + (f"?{query}" if query else ""))
                 await asyncio.sleep(5)
