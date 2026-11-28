@@ -78,16 +78,24 @@ class Qbt:
     def __init__(self):
         self.http = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(CookieJar()))
 
-    def post(self, path: str, form: dict) -> str:
+    def send(self, path: str, form: dict) -> tuple[int, str]:
         req = urllib.request.Request(QBT + path, urllib.parse.urlencode(form).encode(), headers={"Referer": QBT, "Origin": QBT})
         with self.http.open(req, timeout=15) as r:
-            return r.read().decode()
+            return r.status, r.read().decode()
+
+    def post(self, path: str, form: dict) -> str:
+        return self.send(path, form)[1]
 
     def login(self, user: str, password: str) -> bool:
         try:
-            return self.post("/api/v2/auth/login", {"username": user, "password": password}).strip() == "Ok."
+            return signed_in(*self.send("/api/v2/auth/login", {"username": user, "password": password}))
         except urllib.error.HTTPError:
             return False
+
+
+def signed_in(status: int, body: str) -> bool:
+    """A sign-in worked: 5.0 answers 200 "Ok.", 5.3 an empty 204; a wrong password is 200 "Fails." (or a 401)."""
+    return status == 204 or (status == 200 and body.strip() == "Ok.")
 
 
 def temporary_password() -> str | None:

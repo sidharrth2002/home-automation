@@ -28,6 +28,8 @@ def run():
     with mock.patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 0, "no password here", "")):
         assert m.temporary_password() is None
 
+    assert m.signed_in(200, "Ok.") and m.signed_in(204, ""), "5.0 and 5.3"
+    assert not m.signed_in(200, "Fails.") and not m.signed_in(403, "")
     assert set(m.CATEGORIES.values()) <= {f"/media/{f}" for f in m.FOLDERS}, "categories land in folders setup makes"
     assert all(p.startswith("/media/") and p[len("/media/"):] in m.FOLDERS for _, _, p in m.LIBRARIES)
     print("media OK")
