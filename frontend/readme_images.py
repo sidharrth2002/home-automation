@@ -77,7 +77,8 @@ def main():
         shoot(t / "ambient", HUB_QUERY="ambient=1", HUB_SIZE="1920x1080")
         shoot(t / "tv", HUB_QUERY="tv=1", HUB_SIZE="1920x1080")
         Image.open(t / "tv-desktop.png").crop((0, 0, 1920, 1080)).save(t / "tv-screen.png")
-        Image.open(t / "hub-phone.png").crop((0, 0, 780, 1690)).save(t / "phone-screen.png")
+        shoot(t / "phone", HUB_PHONE_H="845")  # a phone-sized screen: the Home page with its tab bar at the bottom
+        Image.open(t / "phone-phone.png").crop((0, 0, 780, 1690)).save(t / "phone-screen.png")
 
         save(Image.open(t / "hub-desktop-top.png"), "hub.jpg", 2400)
         save(Image.open(t / "hub-desktop-invest.png"), "hub-money.jpg", 2400)
