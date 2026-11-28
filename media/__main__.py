@@ -9,8 +9,8 @@ What it does:
 - qBittorrent: its own password instead of the temporary one it prints at each start; categories "movies" and
   "shows" that move a finished download into Movies or Shows (anything else stays in downloads/); stop seeding at a
   ratio of 1 or after a day; UPnP off (it opens nothing on the router)
-- Jellyfin: through its first-run wizard (a user, British metadata, no access from outside the home), and the
-  libraries Movies, Shows and Downloads
+- Jellyfin: through its first-run wizard (a user, British metadata, no access from outside the home), the
+  libraries Movies, Shows and Downloads, and the server's name (Home)
 
 Passwords are made up here and kept in data/secrets/qbittorrent.json and jellyfin.json (0600). On the TV, sign in to
 the Jellyfin app with Quick Connect: it shows a code to approve at http://<this machine>:8096 → your user → Quick
@@ -39,6 +39,7 @@ FOLDERS = ["Movies", "Shows", "downloads", ".incomplete"]
 CATEGORIES = {"movies": "/media/Movies", "shows": "/media/Shows"}
 LIBRARIES = [("Movies", "movies", "/media/Movies"), ("Shows", "tvshows", "/media/Shows"),
              ("Downloads", "homevideos", "/media/downloads")]
+SERVER_NAME = "Home"  # what the TV app calls this server
 JF_AUTH = 'MediaBrowser Client="home-automation", Device="setup", DeviceId="home-media-setup", Version="1"'
 
 
@@ -169,6 +170,10 @@ def setup_jellyfin():
     elif not saved:
         sys.exit("Jellyfin was set up by hand: put its user and password in data/secrets/jellyfin.json to go on")
     token = jf("POST", "/Users/AuthenticateByName", {"Username": saved["user"], "Pw": saved["password"]})["AccessToken"]
+    config = jf("GET", "/System/Configuration", token=token)
+    if config.get("ServerName") != SERVER_NAME:  # otherwise the TV app lists the container's ID
+        jf("POST", "/System/Configuration", {**config, "ServerName": SERVER_NAME}, token=token)
+        print(f"Jellyfin: server named {SERVER_NAME}")
     have = {f["Name"] for f in jf("GET", "/Library/VirtualFolders", token=token) or []}
     for name, kind, path in LIBRARIES:
         if name not in have:
