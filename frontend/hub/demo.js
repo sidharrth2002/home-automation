@@ -111,8 +111,9 @@ export function demo(now = Date.now()) {
   put("input_select.music_sync_mode", "party", { options: ["auto", "calm", "party", "tv", "classic"] });
   put("input_select.music_sync_colours", "Music key", { options: ["Album art", "Music key"] });
   // the sleep timer's playlist picker: made-up playlists, no covers (the cards show a note icon)
-  put("sensor.spotify_playlists", 6, { friendly_name: "Spotify playlists", playlists: ["Wind down", "Rain on the window",
-    "Slow piano", "Lo-fi nights", "Ambient drift", "Sunday morning"].map((name, i) => ({ name, uri: `spotify:playlist:demo${i}`, image: null })) });
+  put("sensor.spotify_playlists", 12, { friendly_name: "Spotify playlists", playlists: ["Wind down", "Rain on the window",
+    "Slow piano", "Lo-fi nights", "Ambient drift", "Sunday morning", "Deep focus", "Cooking", "Late train home",
+    "Road trip", "Quiet guitar", "Morning coffee"].map((name, i) => ({ name, uri: `spotify:playlist:demo${i}`, image: null })) });
   put("sensor.sleep_timer", "off", { friendly_name: "Sleep timer" });
   // Up next: made-up songs by made-up artists, no covers
   put("sensor.spotify_queue", 8, { friendly_name: "Spotify queue", now: { name: "Neon Tide", artist: "The Midnight Arcs", image: null, uri: "spotify:track:demo" },

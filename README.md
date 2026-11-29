@@ -71,7 +71,7 @@ Video, YouTube and Spotify (and Jellyfin, for the home's own films, once it's in
 the remote's focus moving with Google TV's own animations. The same app is the TV's **screensaver**, at the top of this page.
 
 **On the phone** it's a home-screen web app in five pages you swipe between (Home, Music, Today, Money, Devices),
-with a tab bar at the bottom: the lamps as a list with a slider each, and nothing moving on its own so swiping stays smooth.
+with a tab bar at the bottom: the lamps as a list with a slider each, the sleep timer's playlists as a list you can search, and nothing moving on its own so swiping stays smooth.
 There's also an iPhone widget in the same style and a set of Shortcuts, so I can flip a lamp
 without opening anything. Neither holds a Home Assistant password: they read a small feed and call
 single-purpose webhooks that only work on my home network.

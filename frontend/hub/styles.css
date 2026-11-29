@@ -338,10 +338,11 @@ h1 em { font-style: italic; color: rgb(var(--a1)); transition: color 2s var(--ea
 .q-more { border: 0; background: none; color: var(--ink-3); font: inherit; font-size: 12px; cursor: pointer; padding: 2px 4px; }
 .q-more:hover { color: var(--ink); }
 .q-note { margin: 0; font-size: 12px; color: var(--ink-3); }
-.q-search input { width: 100%; height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line);
+.q-search input, .pl-search input { width: 100%; height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line);
   background: rgba(255,255,255,.04); color: var(--ink); font: inherit; font-size: 14px; }
-.q-search input::placeholder { color: var(--ink-3); }
-.q-search input:focus { outline: none; border-color: rgba(255,255,255,.3); }
+.q-search input::placeholder, .pl-search input::placeholder { color: var(--ink-3); }
+.q-search input:focus, .pl-search input:focus { outline: none; border-color: rgba(255,255,255,.3); }
+.tv-mode .pl-search { display: none; } /* no typing with a remote */
 details.tune summary { list-style: none; cursor: pointer; color: var(--ink-3); font-size: 13px; display: flex; align-items: center; gap: 6px; }
 details.tune summary::-webkit-details-marker { display: none; }
 details.tune summary::before { content: "＋"; font-size: 11px; transition: transform .3s; }
@@ -802,6 +803,7 @@ dialog.event h3 { margin: 10px 40px 20px 0; font: 400 32px/1.08 var(--serif); le
   scrollbar-width: none; overscroll-behavior-x: contain; }
 .pl-row::-webkit-scrollbar { display: none; }
 .pl { display: flex; flex-direction: column; gap: 7px; text-align: left; border-radius: 14px; padding: 4px; transition: background .3s; }
+.pl[hidden], .sleep-note[hidden] { display: none; }
 .pl[aria-pressed="true"] { background: rgba(255,255,255,.1); }
 .pl[aria-pressed="true"] .pl-art { outline: 2px solid rgba(255,255,255,.85); outline-offset: 2px; }
 .pl-art { aspect-ratio: 1; width: 100%; border-radius: 10px; background: rgba(255,255,255,.06) center / cover;
@@ -885,4 +887,12 @@ dialog.event h3 { margin: 10px 40px 20px 0; font: 400 32px/1.08 var(--serif); le
 .paged .day, .paged .day.today { padding: 12px 0; border-radius: 0; background: none; border: 0; }
 .paged .day + .day { border-top: 1px solid rgba(255,255,255,.06); }
 .paged .day.today .day-head b, .paged .day.today .day-head span { color: rgb(var(--a1)); }
+/* phone sleep timer: the playlists as a list you scroll down (about six rows showing), not a sideways row */
+.paged .pl-row { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: minmax(0, 1fr); gap: 2px;
+  max-height: 340px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding: 2px; }
+.paged .pl { flex-direction: row; align-items: center; gap: 12px; padding: 6px; border-radius: 12px; }
+.paged .pl .pl-art { width: 44px; flex: 0 0 44px; border-radius: 8px; }
+.paged .pl-name { font-size: 14px; color: var(--ink); -webkit-line-clamp: 1; }
+/* 16px or more, or iOS zooms the whole page in when a search box is tapped */
+.paged input[type="search"] { font-size: 16px; }
 

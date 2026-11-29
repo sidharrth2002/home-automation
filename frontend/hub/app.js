@@ -366,6 +366,8 @@ const PLAYLISTS = "sensor.spotify_playlists";
 const SLEEP_LENGTHS = [30, 45, 60, 90];
 let sleepMins = 45;
 let sleepPick = null; // the chosen playlist's uri, until Start
+let plFilter = ""; // the playlist search box: narrows the list as you type, no Spotify call
+const plMatch = (name) => !plFilter.trim() || name.toLowerCase().includes(plFilter.trim().toLowerCase());
 // the time left, counting down: 29:41, or 1:12:05 past an hour
 const sleepLeft = (ends) => {
   const s = Math.max(0, Math.ceil((Date.parse(ends) - Date.now()) / 1000));
@@ -394,8 +396,11 @@ section("#sleep", () => [SLEEP_T, PLAYLISTS], () => {
   const error = at(SLEEP_T, "error");
   return `${head}
     <div class="seg">${SLEEP_LENGTHS.map((m) => `<button data-act="sleep-mins" data-v="${m}" aria-pressed="${m === sleepMins}">${m} min</button>`).join("")}</div>
+    ${lists.length > 8 ? `<div class="pl-search"><input type="search" name="pl" placeholder="Search your playlists…" value="${esc(plFilter)}"
+      enterkeyhint="search" autocomplete="off" aria-label="Search your playlists"></div>` : ""}
+    <p class="sleep-note pl-none" ${lists.some((p) => plMatch(p.name)) ? "hidden" : ""}>No playlist called that.</p>
     <div class="pl-row">${lists.map((p) => `
-      <button class="pl" data-act="sleep-pick" data-v="${esc(p.uri)}" aria-pressed="${p.uri === sleepPick}" title="${esc(p.name)}">
+      <button class="pl" data-act="sleep-pick" data-v="${esc(p.uri)}" aria-pressed="${p.uri === sleepPick}" title="${esc(p.name)}" ${plMatch(p.name) ? "" : "hidden"}>
         <span class="pl-art" ${p.image ? `style="background-image:url('${esc(p.image)}')"` : ""}>${p.image ? "" : I.music}</span>
         <span class="pl-name">${esc(p.name)}</span></button>`).join("")}</div>
     <button class="sleep-go" data-act="sleep-start" ${picked ? "" : "disabled"}>${picked ? `Play ${esc(picked.name)} · ${sleepMins} min` : "Choose a playlist"}</button>
@@ -1270,6 +1275,12 @@ document.addEventListener("click", (ev) => {
 });
 document.addEventListener("input", (ev) => {
   if (ev.target.matches?.(".q-search input")) queueQuery = ev.target.value;
+  if (ev.target.matches?.(".pl-search input")) { // filter in place: no re-render, so the keyboard stays up
+    plFilter = ev.target.value;
+    const pls = [...$("#sleep").querySelectorAll(".pl")];
+    for (const b of pls) b.hidden = !plMatch(b.title);
+    $("#sleep .pl-none").hidden = pls.some((b) => !b.hidden);
+  }
 });
 document.addEventListener("submit", (ev) => {
   const form = ev.target.closest?.("[data-form=q-search]");
