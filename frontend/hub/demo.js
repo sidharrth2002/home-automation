@@ -104,6 +104,7 @@ export function demo(now = Date.now()) {
   const lamp = (id, name, rgb, b) => put(id, "on", { friendly_name: name, brightness: b, rgb_color: rgb, color_mode: "rgb", supported_color_modes: ["color_temp", "rgb"] });
   lamp("light.wiz_rgbw_tunable_624d4e", "TV lamp", [255, 94, 126], 190);
   lamp("light.wiz_rgbw_tunable_4b472c", "TV lamp", [123, 108, 255], 170);
+  lamp("light.tv_strip", "TV strip", [255, 140, 90], 110);
   put("light.desk_lamp", "on", { friendly_name: "Desk lamp", brightness: 38, color_temp_kelvin: 2300, color_mode: "color_temp", supported_color_modes: ["color_temp", "rgb"] });
   put("light.tv_backlight", "on", { friendly_name: "Cabinet", brightness: 150, rgb_color: [255, 164, 77], color_mode: "hs", supported_color_modes: ["hs"] });
 

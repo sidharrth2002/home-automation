@@ -26,7 +26,8 @@
       "target": {
         "entity_id": [
           "light.wiz_rgbw_tunable_624d4e",
-          "light.wiz_rgbw_tunable_4b472c"
+          "light.wiz_rgbw_tunable_4b472c",
+          "light.tv_strip"
         ]
       },
       "data": {
@@ -57,7 +58,8 @@
       "target": {
         "entity_id": [
           "light.wiz_rgbw_tunable_624d4e",
-          "light.wiz_rgbw_tunable_4b472c"
+          "light.wiz_rgbw_tunable_4b472c",
+          "light.tv_strip"
         ]
       },
       "data": {
@@ -88,7 +90,8 @@
       "target": {
         "entity_id": [
           "light.wiz_rgbw_tunable_624d4e",
-          "light.wiz_rgbw_tunable_4b472c"
+          "light.wiz_rgbw_tunable_4b472c",
+          "light.tv_strip"
         ]
       }
     },

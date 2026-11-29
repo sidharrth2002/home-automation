@@ -150,6 +150,23 @@
                   "type": "light-color-temp"
                 }
               ]
+            },
+            {
+              "type": "tile",
+              "entity": "light.tv_strip",
+              "name": "TV strip",
+              "grid_options": {
+                "columns": 12
+              },
+              "features_position": "bottom",
+              "features": [
+                {
+                  "type": "light-brightness"
+                },
+                {
+                  "type": "light-color-temp"
+                }
+              ]
             }
           ]
         },

@@ -2,7 +2,7 @@
 
 <p align="center">
   <b>The setup that runs my room in London.</b><br>
-  Three WiZ bulbs, an LED strip, a TCL Google TV and a Mac, tied together with Home Assistant,<br>
+  Three WiZ bulbs, two LED strips, a TCL Google TV and a Mac, tied together with Home Assistant,<br>
   a handful of Python services, a central state API, and a dashboard built from scratch.
 </p>
 
@@ -35,7 +35,7 @@
 
 <table>
   <tr><td align="right" valign="top" nowrap><b>18:40</b></td><td>I get in and tap <b>Welcome home</b>. The lamps by the TV come up in blue, settle to warm white, and the TV wakes up and says <i>"Welcome home, Sid."</i></td></tr>
-  <tr><td align="right" valign="top" nowrap><b>19:15</b></td><td>I put Spotify on. The two TV lamps and the strip behind the cabinet land on the beat, in colours that follow the music's key (or the album cover, if I ask).</td></tr>
+  <tr><td align="right" valign="top" nowrap><b>19:15</b></td><td>I put Spotify on. The two TV lamps, the strip behind the TV and the one behind the cabinet land on the beat, in colours that follow the music's key (or the album cover, if I ask).</td></tr>
   <tr><td align="right" valign="top" nowrap><b>20:30</b></td><td>I switch to Netflix. They drop to a dim warm glow that barely moves, so I stop noticing them.</td></tr>
   <tr><td align="right" valign="top" nowrap><b>22:30</b></td><td>The desk lamp has been following the sky all day. By now it's down to candle colour.</td></tr>
   <tr><td align="right" valign="top" nowrap><b>23:30</b></td><td>In bed, I pick a playlist and 45 minutes on my phone. It plays on the TV, the room glows warm and then goes dark, the screen turns almost black with just the minutes left, and the music fades out until the TV switches itself off.</td></tr>

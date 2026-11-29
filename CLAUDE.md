@@ -6,7 +6,7 @@ convention, entity or gotcha, update it in the same commit as the change (and RE
 ## What this is
 
 One room in London run by Home Assistant (Docker, on a Mac) plus a few native macOS Python services: three WiZ
-bulbs (two by the TV, one adaptive desk lamp), a TCL Google TV, music-reactive lighting, a custom dashboard (the
+bulbs (two by the TV, one adaptive desk lamp) and a WiZ strip behind the TV, a TCL Google TV, music-reactive lighting, a custom dashboard (the
 Hub), an iPhone widget, an Android TV app, investments (Hargreaves Lansdown, Trading 212) and a speaking "Welcome
 home". README.md is the human-facing overview; this file is how to work on it safely.
 
@@ -124,6 +124,9 @@ find). Testing takes over the TV screen, so ask first.
 ## Entities and events worth knowing
 
 - Lights: `light.wiz_rgbw_tunable_624d4e` (TV lamp 1), `light.wiz_rgbw_tunable_4b472c` (TV lamp 2), `light.desk_lamp`,
+  `light.tv_strip` ("TV strip", a WiZ strip behind the TV, added 2026-11-29: in music sync's show by discovery like
+  the TV lamps, and in every list of them: sleep lights, welcome home, the bedside dial, the sleep timer, the Hub,
+  the TV app, voice names; not on the phone widget, which keeps three lamps),
   `light.tv_backlight` ("Cabinet light", the strip behind the cabinet; ids say tv_ because it started behind the TV; a template light over the `tv_backlight` helpers, driven by the backlight service).
   WiZ can't do transitions; fades are steps. Music sync never touches the desk lamp (`WIZ_EXCLUDE_MACS`).
 - TV: `media_player.smart_tv_pro` (Android TV Remote: power, keys, apps, volume steps only) and

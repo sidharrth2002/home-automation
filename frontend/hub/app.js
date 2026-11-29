@@ -7,6 +7,7 @@ const LIGHTS = [
   { id: "light.desk_lamp", name: "Desk lamp", tag: "Desk" },
   { id: "light.wiz_rgbw_tunable_4b472c", name: "TV lamp", tag: "TV · 2" },
   { id: "light.tv_backlight", name: "Cabinet", tag: "Strip" },
+  { id: "light.tv_strip", name: "TV strip", tag: "Behind TV" },
 ];
 const DESK = "light.desk_lamp";
 const STRIP = "light.tv_backlight"; // the cabinet LED strip: one colour, so the Room card gets colour controls for it
