@@ -74,6 +74,7 @@ body.dim .blob { opacity: .16; }
     "invest invest invest invest invest invest invest invest invest invest invest invest"
     "desk desk desk desk desk desk desk tv tv tv tv tv"
     "health health health health health health health tv tv tv tv tv"
+    "server server server server server server server server server server server server"
     "foot foot foot foot foot foot foot foot foot foot foot foot";
 }
 /* Room + scenes share one column beside the music card; the room grows so nothing leaves a gap. */
@@ -89,23 +90,24 @@ body.dim .blob { opacity: .16; }
     "invest invest invest invest invest invest invest invest invest invest invest invest"
     "desk desk desk desk desk desk desk tv tv tv tv tv"
     "health health health health health health health tv tv tv tv tv"
+    "server server server server server server server server server server server server"
     "foot foot foot foot foot foot foot foot foot foot foot foot"; }
 .top { grid-area: top; } .room { grid-area: room; } .scenes { grid-area: scenes; }
 .music { grid-area: music; } .sleep { grid-area: sleep; } .desk { grid-area: desk; } .tv { grid-area: tv; }
-.health-card { grid-area: health; } .foot { grid-area: foot; } .calendar { grid-area: calendar; } .photos-card { grid-area: photos; } .invest-card { grid-area: invest; }
+.health-card { grid-area: health; } .server-card { grid-area: server; } .foot { grid-area: foot; } .calendar { grid-area: calendar; } .photos-card { grid-area: photos; } .invest-card { grid-area: invest; }
 
 @media (max-width: 1100px) {
   .hub { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas:
-    "top top" "room room" "scenes scenes" "sleep sleep" "calendar calendar" "photos photos" "invest invest" "music desk" "tv health" "foot foot"; }
+    "top top" "room room" "scenes scenes" "sleep sleep" "calendar calendar" "photos photos" "invest invest" "music desk" "tv health" "server server" "foot foot"; }
   .stack { display: contents; }
   .no-music .hub { grid-template-areas:
-    "top top" "room room" "scenes scenes" "sleep sleep" "calendar calendar" "photos photos" "invest invest" "desk desk" "tv health" "foot foot"; }
+    "top top" "room room" "scenes scenes" "sleep sleep" "calendar calendar" "photos photos" "invest invest" "desk desk" "tv health" "server server" "foot foot"; }
 }
 @media (max-width: 720px) {
   .hub { grid-template-columns: minmax(0, 1fr); grid-template-areas:
-    "top" "room" "scenes" "sleep" "music" "calendar" "photos" "invest" "desk" "tv" "health" "foot"; }
+    "top" "room" "scenes" "sleep" "music" "calendar" "photos" "invest" "desk" "tv" "health" "server" "foot"; }
   .no-music .hub { grid-template-areas:
-    "top" "room" "scenes" "sleep" "calendar" "photos" "invest" "desk" "tv" "health" "foot"; }
+    "top" "room" "scenes" "sleep" "calendar" "photos" "invest" "desk" "tv" "health" "server" "foot"; }
   .chips { justify-content: flex-end; }
   .chips .chip:nth-child(3) { display: none; }
 }
@@ -896,3 +898,49 @@ dialog.event h3 { margin: 10px 40px 20px 0; font: 400 32px/1.08 var(--serif); le
 /* 16px or more, or iOS zooms the whole page in when a search box is tapped */
 .paged input[type="search"] { font-size: 16px; }
 
+
+/* ── Server: the machine's vitals and its live log (app.js: server; hostwatch/ sends it while this is on screen) ── */
+.server-card { display: flex; flex-direction: column; gap: 14px; }
+.server-card .card-head { margin-bottom: 0; flex-wrap: wrap; }
+.srv-host { color: var(--ink-3); font-size: 13px; font-weight: 400; }
+.srv-pill i { background: rgba(255,255,255,.3); box-shadow: none; }
+.srv-pill.live i { background: #5ee6a8; box-shadow: 0 0 10px rgba(94,230,168,.8); }
+.srv-hosts { max-width: 360px; }
+.srv-hosts[hidden] { display: none; }
+.srv-hosts button { text-transform: none; }
+.srv-vitals { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.vital { padding: 12px 14px 13px; border-radius: 14px; border: 1px solid var(--line); background: rgba(255,255,255,.03); min-width: 0; }
+.vital .kicker { display: block; margin-bottom: 8px; }
+.vital b { display: block; font: 500 20px/1 var(--mono); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.vital b small { font: 400 12px/1 var(--sans); letter-spacing: 0; color: var(--ink-3); margin-left: 4px; }
+.vbar { height: 3px; margin-top: 11px; border-radius: 2px; background: rgba(255,255,255,.07); overflow: hidden; }
+.vbar i { display: block; height: 100%; width: calc(var(--v, 0) * 100%); border-radius: 2px; background: rgba(244,241,234,.5); transition: width 1.2s var(--ease); }
+.vital.warn { border-color: rgba(255,180,84,.35); } .vital.warn .vbar i { background: #ffb454; }
+.vital.bad { border-color: rgba(255,107,125,.4); } .vital.bad .vbar i { background: #ff6b7d; }
+.srv-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.srv-tools .seg { flex: none; }
+.srv-tools .seg button { flex: none; padding: 0 12px; height: 30px; text-transform: none; }
+.srv-tools select, .srv-tools input { height: 38px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,.05);
+  color: var(--ink); font: 13px var(--sans); padding: 0 12px; min-width: 0; }
+.srv-tools select { appearance: none; padding-right: 28px; background-image: linear-gradient(45deg, transparent 50%, var(--ink-3) 50%), linear-gradient(135deg, var(--ink-3) 50%, transparent 50%);
+  background-position: calc(100% - 15px) 16px, calc(100% - 10px) 16px; background-size: 5px 5px; background-repeat: no-repeat; }
+.srv-tools input { flex: 1 1 160px; }
+.srv-tools .ghost { height: 38px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line); color: var(--ink-2); font-size: 13px; }
+.srv-tools .ghost[aria-pressed="true"] { background: rgba(255,255,255,.92); color: #0b0b10; }
+.srv-logwrap { position: relative; }
+.srv-log { height: min(52vh, 520px); overflow-y: auto; overscroll-behavior: contain; padding: 10px 0; border-radius: 16px;
+  background: rgba(4,4,8,.45); border: 1px solid var(--line); font: 12px/1.6 var(--mono); }
+.ll { display: grid; grid-template-columns: 62px 104px minmax(0, 1fr); gap: 10px; padding: 1px 14px; }
+.ll:hover { background: rgba(255,255,255,.03); }
+.ll time { color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.ll .src { color: hsl(var(--h) 32% 72%); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.ll span { color: var(--ink-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.ll.debug span { color: var(--ink-3); }
+.ll.warn { background: rgba(255,180,84,.05); } .ll.warn span { color: #ffd59a; }
+.ll.error { background: rgba(255,107,125,.07); } .ll.error span { color: #ffb3bd; }
+.srv-empty { padding: 30px 16px; text-align: center; color: var(--ink-3); font: 13px var(--sans); }
+.srv-jump { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); padding: 8px 14px; border-radius: 999px;
+  background: rgba(255,255,255,.92); color: #0b0b10; font-size: 12.5px; font-weight: 600; box-shadow: 0 6px 20px rgba(0,0,0,.4); }
+.srv-jump[hidden] { display: none; }
+.tv-mode .server-card, .ambient-mode .server-card, .paged .server-card { display: none; } /* a desk-sized screen's card */
+@media (max-width: 1100px) { .srv-vitals { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

@@ -55,7 +55,8 @@ if command -v docker >/dev/null; then
     else echo "  Docker Compose $cv is too old for docker-compose.server.yml; update: sudo apt-get install --only-upgrade docker-compose-plugin" >&2; fi
   fi
 fi
-for g in docker bluetooth; do
+# systemd-journal: the Hub's Server tab (hostwatch) reads the whole system log, not only this user's
+for g in docker bluetooth systemd-journal; do
   if getent group "$g" >/dev/null && ! id -nG "$USER" | grep -qw "$g"; then
     if [[ $CHECK ]]; then need "$USER in group $g"
     else sudo usermod -aG "$g" "$USER"; echo "  added $USER to $g (takes effect at the next login)"; fi

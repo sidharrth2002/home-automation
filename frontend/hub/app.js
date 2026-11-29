@@ -108,6 +108,7 @@ const I = {
   eye: svg(`<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>`),
   eyeOff: svg(`<path d="M3 3l18 18"/><path d="M10.6 5.1A10.6 10.6 0 0 1 12 5c6.4 0 10 7 10 7a17.7 17.7 0 0 1-3.2 4.2M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7a9.8 9.8 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>`),
   cal: svg(`<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>`),
+  server: svg(`<rect x="3.5" y="4" width="17" height="7" rx="2"/><rect x="3.5" y="13" width="17" height="7" rx="2"/><path d="M7.5 7.5h.01M7.5 16.5h.01M11 7.5h5.5M11 16.5h5.5"/>`),
   bulb: svg(`<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>`),
 };
 const WEATHER_ICON = {
@@ -1438,6 +1439,7 @@ async function startDemo() {
   setLive(true);
   renderAll(true);
   startPhotos();
+  startServer();
 }
 
 async function connect() {
@@ -1455,6 +1457,174 @@ function setLive(ok) {
   const label = $("#conn-label");
   if (dot) dot.className = `dot ${ok ? "ok" : "bad"}`;
   if (label) label.textContent = ok ? "Live" : "Reconnecting…";
+}
+
+// ── Server: a machine's vitals and live log (hostwatch/ on it). It streams through Home Assistant only while this
+// card is on screen: every 15 s the Hub fires hostwatch_watch, and the machine answers with hostwatch events. Built
+// once and updated in place, not through section(): a log has to append, not re-render.
+const SRV_KEEP = 800; // lines kept per machine
+const SRV_SHOW = 500; // lines in the view
+const SRV = { hosts: {}, host: null, src: "all", level: "all", q: "", paused: false, held: 0, watching: false, timer: null, built: false };
+const srvEl = (sel) => $("#server")?.querySelector(sel);
+const gb = (b) => b == null ? "–" : (b / 1e9).toFixed(b < 10e9 ? 1 : 0);
+const srvTime = (t) => new Date(t * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+const srvUp = (s) => s == null ? ["–", ""] : s < 3600 ? [Math.floor(s / 60), "min"] : s < 172800 ? [Math.floor(s / 3600), "hours"] : [Math.floor(s / 86400), "days"];
+function srvBuild() {
+  const card = $("#server");
+  if (!card || SRV.built) return;
+  SRV.built = true;
+  card.innerHTML = `
+    <div class="card-head"><div class="card-title">${I.server} Server <span class="srv-host"></span></div>
+      <span class="health-pill srv-pill"><i></i><span>Waiting…</span></span></div>
+    <div class="seg srv-hosts" hidden></div>
+    <div class="srv-vitals"></div>
+    <div class="srv-tools">
+      <div class="seg srv-level" role="group" aria-label="Show">${[["all", "All"], ["warn", "Warnings"], ["error", "Errors"]].map(([k, l]) =>
+        `<button data-srv-level="${k}" aria-pressed="${k === "all"}">${l}</button>`).join("")}</div>
+      <select class="srv-src" aria-label="Source"><option value="all">Everything</option></select>
+      <input type="search" name="srv-q" placeholder="Filter…" autocomplete="off" spellcheck="false" aria-label="Filter the log">
+      <button class="ghost srv-pause" aria-pressed="false">Pause</button>
+    </div>
+    <div class="srv-logwrap"><div class="srv-log" role="log" aria-live="off"><p class="srv-empty">Waiting for the server…</p></div>
+      <button class="srv-jump" hidden>Jump to latest</button></div>`;
+  const log = srvEl(".srv-log");
+  log.addEventListener("scroll", () => { if (srvAtEnd()) { SRV.held = 0; srvEl(".srv-jump").hidden = true; } }, { passive: true });
+  srvEl(".srv-jump").addEventListener("click", () => { log.scrollTop = log.scrollHeight; });
+  srvEl(".srv-src").addEventListener("change", (e) => { SRV.src = e.target.value; srvRedraw(); });
+  srvEl("input").addEventListener("input", (e) => { SRV.q = e.target.value.trim().toLowerCase(); srvRedraw(); });
+  srvEl(".srv-pause").addEventListener("click", (e) => {
+    SRV.paused = !SRV.paused;
+    e.currentTarget.setAttribute("aria-pressed", SRV.paused);
+    e.currentTarget.textContent = SRV.paused ? "Resume" : "Pause";
+    if (!SRV.paused) srvRedraw();
+    srvStatus();
+  });
+  card.addEventListener("click", (e) => {
+    const lvl = e.target.closest("[data-srv-level]");
+    if (lvl) {
+      SRV.level = lvl.dataset.srvLevel;
+      card.querySelectorAll("[data-srv-level]").forEach((b) => b.setAttribute("aria-pressed", b === lvl));
+      srvRedraw();
+    }
+    const host = e.target.closest("[data-srv-host]");
+    if (host) { SRV.host = host.dataset.srvHost; SRV.src = "all"; srvRedraw(); srvVitals(); srvHosts(); }
+  });
+}
+const srvMatch = ([, src, lvl, text]) => (SRV.src === "all" || src === SRV.src)
+  && (SRV.level === "all" || lvl === "error" || (SRV.level === "warn" && lvl === "warn"))
+  && (!SRV.q || text.toLowerCase().includes(SRV.q) || src.toLowerCase().includes(SRV.q));
+const srvRow = ([t, src, lvl, text]) =>
+  `<div class="ll ${lvl}"><time>${srvTime(t)}</time><b class="src" style="--h:${hueOf(src)}">${esc(src)}</b><span>${esc(text)}</span></div>`;
+function srvAtEnd() { const l = srvEl(".srv-log"); return !l || l.scrollHeight - l.scrollTop - l.clientHeight < 40; }
+function srvRedraw() {
+  const log = srvEl(".srv-log");
+  const h = SRV.hosts[SRV.host];
+  if (!log || !h) return;
+  const rows = h.lines.filter(srvMatch).slice(-SRV_SHOW);
+  log.innerHTML = rows.length ? rows.map(srvRow).join("")
+    : `<p class="srv-empty">${h.lines.length ? "Nothing matches." : "No log lines yet."}</p>`;
+  log.scrollTop = log.scrollHeight;
+  SRV.held = 0;
+  srvEl(".srv-jump").hidden = true;
+  const sel = srvEl(".srv-src");
+  const srcs = [...new Set(h.lines.map((l) => l[1]))].sort();
+  if (sel.dataset.list !== srcs.join()) {
+    sel.dataset.list = srcs.join();
+    sel.innerHTML = `<option value="all">Everything</option>${srcs.map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join("")}`;
+  }
+  sel.value = srcs.includes(SRV.src) ? SRV.src : "all";
+}
+function srvAppend(lines) {
+  const log = srvEl(".srv-log");
+  const rows = lines.filter(srvMatch);
+  if (!log || !rows.length || SRV.paused) return;
+  const end = srvAtEnd();
+  log.querySelector(".srv-empty")?.remove();
+  log.insertAdjacentHTML("beforeend", rows.map(srvRow).join(""));
+  while (log.childElementCount > SRV_SHOW) log.firstElementChild.remove();
+  if (end) log.scrollTop = log.scrollHeight;
+  else { SRV.held += rows.length; const j = srvEl(".srv-jump"); j.hidden = false; j.textContent = `${SRV.held} new · jump to latest`; }
+}
+function srvVitals() {
+  const h = SRV.hosts[SRV.host];
+  const box = srvEl(".srv-vitals");
+  if (!box || !h) return;
+  const v = h.vitals ?? {};
+  const tile = (label, value, unit, frac, lvl = "") =>
+    `<div class="vital ${lvl}"><span class="kicker">${label}</span><b>${value}<small>${unit}</small></b>${frac == null ? "" : `<div class="vbar"><i style="--v:${clamp(frac, 0, 1)}"></i></div>`}</div>`;
+  const memF = v.mem_total ? v.mem_used / v.mem_total : null;
+  const diskF = v.disk_total ? v.disk_used / v.disk_total : null;
+  const wifiF = v.wifi_dbm == null ? null : (v.wifi_dbm + 90) / 60; // -90 dBm (unusable) .. -30 (next to the router)
+  const cpu = v.cpu ?? (v.load != null && v.cores ? Math.min(100, v.load / v.cores * 100) : null);
+  box.innerHTML = [
+    tile(v.cpu != null ? "Processor" : "Load", cpu == null ? "–" : Math.round(cpu), "%", cpu == null ? null : cpu / 100, cpu > 90 ? "warn" : ""),
+    v.temp != null ? tile("Temperature", Math.round(v.temp), "°C", (v.temp - 30) / 65, v.temp >= 90 ? "bad" : v.temp >= 80 ? "warn" : "") : "",
+    tile("Memory", gb(v.mem_used), v.mem_total ? `of ${gb(v.mem_total)} GB` : "", memF, memF > .92 ? "warn" : ""),
+    tile("Disk", gb(v.disk_used), v.disk_total ? `of ${gb(v.disk_total)} GB` : "", diskF, diskF > .95 ? "bad" : diskF > .88 ? "warn" : ""),
+    v.wifi_dbm != null ? tile("Wi-Fi", v.wifi_dbm, "dBm", wifiF, v.wifi_dbm < -78 ? "warn" : "") : "",
+    tile("Up", ...srvUp(v.uptime), null),
+  ].join("");
+  const name = srvEl(".srv-host");
+  if (name) name.textContent = `· ${h.host}${h.os ? ` · ${h.os}` : ""}`;
+}
+function srvHosts() {
+  const box = srvEl(".srv-hosts");
+  const names = Object.keys(SRV.hosts);
+  if (!box) return;
+  box.hidden = names.length < 2;
+  box.innerHTML = names.map((n) => `<button data-srv-host="${esc(n)}" aria-pressed="${n === SRV.host}">${esc(n)}</button>`).join("");
+}
+function srvStatus() {
+  const pill = srvEl(".srv-pill");
+  if (!pill) return;
+  const h = SRV.hosts[SRV.host];
+  const fresh = h && Date.now() - h.seen < 6000;
+  pill.classList.toggle("live", !!fresh && !SRV.paused);
+  pill.querySelector("span").textContent = SRV.paused ? "Paused" : fresh ? "Live" : h ? `Last heard ${ago(Date.now() - h.seen)}` : "Waiting…";
+}
+function onHostwatch(ev) {
+  const d = ev.data ?? ev;
+  if (!d?.host) return;
+  const known = d.host in SRV.hosts;
+  const h = SRV.hosts[d.host] ??= { host: d.host, lines: [], vitals: {}, seen: 0 };
+  h.os = d.os; h.seen = Date.now();
+  if (d.vitals && Object.keys(d.vitals).length) h.vitals = d.vitals;
+  if (!SRV.host || (!known && /mac/i.test(SRV.hosts[SRV.host]?.os ?? "") && !/mac/i.test(d.os ?? ""))) {
+    SRV.host = d.host; // first one heard; a server beats the Mac
+    srvHosts(); srvVitals(); srvRedraw();
+  }
+  if (!known) srvHosts();
+  const lines = d.lines ?? [];
+  if (d.backlog) h.lines = lines.slice(-SRV_KEEP);
+  else { h.lines.push(...lines); if (h.lines.length > SRV_KEEP) h.lines.splice(0, h.lines.length - SRV_KEEP); }
+  if (d.host === SRV.host) {
+    srvVitals();
+    if (d.backlog) { if (!SRV.paused) srvRedraw(); } else srvAppend(lines);
+  }
+  srvStatus();
+}
+function srvWatch(on) {
+  if (on === SRV.watching) return;
+  SRV.watching = on;
+  clearInterval(SRV.timer);
+  if (!on || DEMO || !conn?.sendMessagePromise) return;
+  const ask = (hello) => conn.connected && conn.sendMessagePromise({ type: "fire_event", event_type: "hostwatch_watch", event_data: { hello } })
+    .catch((e) => { const l = srvEl(".srv-log"); if (l) l.innerHTML = `<p class="srv-empty">Can't ask the server for its log (${esc(e?.message || e?.code || e)}). It needs an admin login.</p>`; });
+  ask(true);
+  SRV.timer = setInterval(() => ask(false), 15_000);
+}
+function startServer() {
+  const card = $("#server");
+  if (!card || TV_MODE || AMBIENT) return;
+  srvBuild();
+  let visible = false;
+  const update = () => srvWatch(visible && document.visibilityState === "visible");
+  new IntersectionObserver((es) => { visible = es.some((e) => e.isIntersecting); update(); }).observe(card);
+  document.addEventListener("visibilitychange", update);
+  setInterval(srvStatus, 2000);
+  if (DEMO) return import("./demo.js").then(({ demoServer }) => demoServer(onHostwatch));
+  conn.subscribeEvents(onHostwatch, "hostwatch").catch(() => { /* not an admin: the card says so when it asks */ });
+  conn.addEventListener("ready", () => { if (SRV.watching) { SRV.watching = false; update(); } }); // after a reconnect: the backlog again
 }
 
 // ── phone: the Hub as pages you swipe between, with a tab bar (the TV app's pages, roughly) ──
@@ -1541,6 +1711,7 @@ if (!TV_MODE && !AMBIENT) {
   conn.addEventListener("disconnected", () => { setLive(false); refreshHealth(); });
   setInterval(refreshHealth, 30_000); // ages ("refreshed 12 min ago") drift even when no entity changes
   let calKey = null;
+  startServer();
   subscribeEntities(conn, (entities) => {
     S = entities;
     renderAll();

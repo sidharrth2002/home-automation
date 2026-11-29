@@ -72,7 +72,7 @@ async def main(prefix, click=None):
                     top, q = sel.startswith("^"), sel.lstrip("^")
                     r = await cmd("Runtime.evaluate", returnByValue=True, expression=f"(() => {{ const r = document.querySelector({json.dumps(q)})?.getBoundingClientRect(); return r && [r.x + scrollX, r.y + scrollY, r.width, r.height]; }})()")
                     box = r["result"].get("value")
-                    if box:
+                    if box and box[2] and box[3]:  # a card this layout hides (the Server card on a phone) has no box
                         x, y, cw, ch = (0, 0, w, box[1] + box[3] + 24) if top else box
                         sel = "top" if top else sel
                         shot = await cmd("Page.captureScreenshot", format="png", captureBeyondViewport=True,
