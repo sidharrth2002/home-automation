@@ -246,6 +246,10 @@ on quiet scenes. The *TV bias lighting* automation starts it when the TV turns o
 running) and stops it when the TV turns off, and only on a real off-to-on change, otherwise every Home Assistant
 restart would trigger it.
 
+**Switching a light off always wins.** Turn one off in the middle of a show, in any mode and from anywhere (the Hub,
+the TV, the phone, Claude), and it goes off and stays off while the others carry on, and after the show too. Turn it
+back on and the show has it again.
+
 The **desk lamp** lives entirely in Home Assistant (`homeassistant/templates/`, `automations/desk_lamp_*.json`):
 
 - `sensor.outdoor_daylight` estimates the light through the window from the sun's elevation (0 at -4°, full at 30°),

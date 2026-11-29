@@ -7,6 +7,8 @@
 - The pre-sync state of every bulb is saved to disk, so it can be restored even after a crash.
 - The cabinet LED strip (Bluetooth, held by the backlight service) gets one more frame of its own, sent over
   localhost; when the show ends it's handed back to Home Assistant.
+- A light switched off by hand mid-show is held: left out of the show and off (also after it), until it's switched
+  back on (service.py sees the light.turn_off / turn_on calls).
 """
 import asyncio
 import json
@@ -27,6 +29,7 @@ log = logging.getLogger("music_sync.lights")
 WIZ_PORT = 38899
 MAX_HZ = 15
 HEARTBEAT_S = 20
+BACKLIGHT = "backlight"  # the cabinet strip's key in Lights.held (bulbs are held by MAC)
 STATE_FILE = Path(__file__).resolve().parent.parent / ".music_sync_saved_state.json"
 
 
@@ -83,6 +86,7 @@ class Lights:
         self._extra_ips = extra_ips or [i for i in os.environ.get("WIZ_BULB_IPS", "").split(",") if i]
         # Bulbs that have their own job (e.g. the adaptive desk lamp) and must never join a show.
         self._exclude = {m.strip().lower() for m in os.environ.get("WIZ_EXCLUDE_MACS", "").split(",") if m.strip()}
+        self.held: set[str] = set()  # switched off by hand during this show: MACs, or BACKLIGHT
         self._transport: asyncio.DatagramTransport | None = None
         self._tasks: list[asyncio.Task] = []
         self._wake = asyncio.Event()
@@ -152,16 +156,35 @@ class Lights:
         """Frames a show should make: one per bulb, plus the backlight strip."""
         return len(self.bulbs) + 1
 
+    def hold(self, key: str, held: bool):
+        """Switched off by hand (held) or back on: a held light gets no frames and stays off, also after the show."""
+        if held == (key in self.held):
+            return
+        if held:
+            self.held.add(key)
+            if key == BACKLIGHT:
+                backlight.live(None)  # back to Home Assistant, which has just switched it off
+            elif (bulb := self.bulbs.get(key)) and self._transport:
+                bulb.pending = None
+                self._send(bulb, {"state": False})  # in case a frame landed after Home Assistant's off
+        else:
+            self.held.discard(key)
+            if bulb := self.bulbs.get(key):
+                bulb.last_params = None  # the show's next frame goes out at once
+        log.info("%s %s", key, "switched off by hand: out of the show" if held else "back on: in the show again")
+
     def render(self, frames: list[dict]):
         """Non-blocking: set each bulb's next setPilot params, skipping no-op changes.
 
         Unchanged bulbs are still re-sent once a second, since UDP gives no delivery guarantee. A frame past the
         bulbs goes to the backlight strip (the backlight service rate-limits it).
         """
-        if len(frames) > len(self.bulbs):
+        if len(frames) > len(self.bulbs) and BACKLIGHT not in self.held:
             backlight.live(frames[len(self.bulbs)])
         now = time.monotonic()
         for bulb, params in zip(self.ordered, frames):
+            if bulb.mac in self.held:
+                continue
             if _similar(params, bulb.last_params) and now - bulb.last_sent < 1.0:
                 continue
             bulb.pending = params
@@ -240,7 +263,7 @@ class Lights:
     async def restore(self):
         for bulb in self.bulbs.values():
             st = bulb.saved
-            if not st:
+            if not st or bulb.mac in self.held:  # switched off by hand: it stays off
                 continue
             if not st["on"]:
                 put = lambda w: w.turn_off()

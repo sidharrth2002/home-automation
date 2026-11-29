@@ -102,7 +102,8 @@ tests/                python -m tests.<name>; node tests/widget_smoke.js
 bin/ha states <filter>                        # look at entities
 bin/ha call light.turn_on light.desk_lamp brightness_pct=30
 .venv/bin/python -m tests.test_analysis       # also: test_investments, test_t212, test_widget, test_announce,
-                                              #   test_photos, test_backlight, test_hostwatch
+                                              #   test_photos, test_backlight, test_hostwatch,
+                                              #   test_music_hold
 node tests/widget_smoke.js                    # widget script against a strict Scriptable stand-in
 HARNESS_FEED=<feed.json> WIDGET_JS=data/widget/Home.js node tests/widget_smoke.js   # which taps a fresh draw gets
 .venv/bin/python -m widget install --copy     # widget script with the private addresses filled in, to the clipboard
@@ -129,6 +130,9 @@ find). Testing takes over the TV screen, so ask first.
   the TV app, voice names; not on the phone widget, which keeps three lamps),
   `light.tv_backlight` ("Cabinet light", the strip behind the cabinet; ids say tv_ because it started behind the TV; a template light over the `tv_backlight` helpers, driven by the backlight service).
   WiZ can't do transitions; fades are steps. Music sync never touches the desk lamp (`WIZ_EXCLUDE_MACS`).
+  A light switched off by hand mid-show is held out of it (`Lights.hold`; service.py watches `call_service` events
+  for light.turn_off/turn_on/toggle and maps entities to MACs from the entity registry, the cabinet strip to
+  `BACKLIGHT`): no frames, off, and not restored at the end; turned back on, it rejoins. tests/test_music_hold.py.
 - TV: `media_player.smart_tv_pro` (Android TV Remote: power, keys, apps, volume steps only) and
   `media_player.sid_london_room_tv` (Google Cast: playing media, e.g. speech).
 - Music sync: `input_boolean.music_sync`, `input_select.music_sync_mode`, `sensor.music_sync_now_playing`,
