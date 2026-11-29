@@ -83,6 +83,11 @@ There's also an iPhone widget in the same style and a set of Shortcuts, so I can
 without opening anything. Neither holds a Home Assistant password: they read a small feed and call
 single-purpose webhooks that only work on my home network.
 
+**Or just say it.** One press of my iPhone's Action button, or *"Hey Siri, Home"*, and I can say *"turn the TV
+strip off"* or *"is the desk lamp on?"* from anywhere. Home Assistant works out what I mean on the mini PC, at once
+and without a cloud service, and answers in a British voice; the same speech recognition (Whisper) and voice
+(Piper) run there too, ready for a microphone by the bed.
+
 **And I can just ask Claude.** Home Assistant's MCP server gives it the lights, the TV, the scenes and the calendar,
 so *"turn the TV lamps blue"* or *"lights out"* just works. Another set of tools gives it the home state itself, so
 a Claude session looking after my finances can update the portfolio the Hub shows.

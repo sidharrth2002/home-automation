@@ -110,8 +110,10 @@ services:
       - "127.0.0.1:10200:10200"
     profiles: [voice]
 
-  # The voice assistant's AI (Ollama): a small model for what Home Assistant's own commands don't cover ("make it
-  # cosy"). CPU only on the server, so it unloads after 5 idle minutes and gives its memory back.
+  # The voice assistant's AI (Ollama, profile ai: OFF). A small model for what Home Assistant's own commands don't
+  # cover ("make it cosy"), on the Ryzen's Vega graphics through Vulkan. Tried 2026-11-29 on the 8 GB server and
+  # switched off: Home Assistant's prompt (~4k tokens) took 18 s to read at best, qwen2.5:3b and qwen3:4b-instruct
+  # answered badly, and qwen3 pushed 2 GB into swap. Worth another go with more memory and a better small model.
   ollama:
     image: ollama/ollama:0.40.16
     container_name: ollama
@@ -130,4 +132,4 @@ services:
       - ./data/voice/ollama:/root/.ollama
     ports:
       - "127.0.0.1:11434:11434"
-    profiles: [voice]
+    profiles: [ai]
