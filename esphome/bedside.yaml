@@ -1,0 +1,96 @@
+# The bedside box: an ESP8266 (a WeMos D1 R1) on the home Wi-Fi, talking to Home Assistant through ESPHome.
+#
+#   esphome/.venv/bin/esphome run esphome/bedside.yaml --device /dev/cu.usbserial-*   first time, over USB
+#   esphome/.venv/bin/esphome run esphome/bedside.yaml --device bedside.local          after that, over Wi-Fi
+#
+# The board is a WeMos "D1 R1" (Uno-shaped, ESP-12 module, CH340, sockets along the edges; only a RESET button).
+#
+# Wi-Fi isn't in here: on first start (or when it can't find its network) the board opens a network called
+# "Bedside setup"; join it from a phone and pick the home Wi-Fi there. The board keeps it, so the password never
+# passes through this repo. secrets.yaml (not in git, 0600) holds the API key and the OTA password, both random:
+#   api_key: "<32 random bytes, base64>"   ota_password: "<random hex>"
+#
+# What it does lives in Home Assistant (homeassistant/automations/bedside_*.json), so the board only reports
+# presses and shows state:
+#   the dial (a potentiometer: outer legs to 3.3V and GND, middle leg to A0)   the room's lamps' brightness
+#   GPIO0                      Sleep: a push button from GPIO0 to GND (none wired yet; the R1 has no FLASH button)
+#   blue LED on the module     glows faintly while a sleep timer runs (GPIO2)
+# Still to come: an infrared receiver (VS1838B) for the kit's remote.
+
+esphome:
+  name: bedside
+  friendly_name: Bedside
+
+esp8266:
+  board: d1
+
+logger:
+
+api:
+  encryption:
+    key: !secret api_key
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+wifi:
+  ap:
+    ssid: "Bedside setup"
+
+captive_portal:
+
+binary_sensor:
+  - platform: gpio
+    name: "Sleep button"
+    id: sleep_button
+    pin:
+      number: GPIO0
+      inverted: true
+      mode:
+        input: true
+        pullup: true
+    filters:
+      - delayed_on: 30ms  # debounce
+  # the sleep timer's state, from Home Assistant: drives the LED
+  - platform: homeassistant
+    id: sleep_timer
+    entity_id: sensor.sleep_timer
+    internal: true
+    on_state:
+      - if:
+          condition:
+            binary_sensor.is_on: sleep_timer
+          then:
+            - light.turn_on: { id: status_led, brightness: 12% }
+          else:
+            - light.turn_off: status_led
+
+# the dial: 0–100 %, sent only when it really moves (2 points or more), so a resting knob sends nothing
+sensor:
+  - platform: adc
+    pin: A0
+    name: "Dial"
+    id: dial
+    unit_of_measurement: "%"
+    accuracy_decimals: 0
+    update_interval: 150ms
+    filters:
+      - sliding_window_moving_average: { window_size: 4, send_every: 1 }
+      - lambda: return std::clamp(100.0f - x * 100.0f, 0.0f, 100.0f);  # this pot is wired so clockwise = brighter
+      - delta: 2
+      - round: 0
+
+output:
+  - platform: esp8266_pwm
+    id: led_out
+    pin:
+      number: GPIO2
+      inverted: true
+
+light:
+  - platform: monochromatic
+    id: status_led
+    output: led_out
+    internal: true
+    default_transition_length: 2s
