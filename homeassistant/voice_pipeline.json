@@ -2,7 +2,7 @@
   "_comment": "The local voice assistant (Assist): Whisper hears, Home Assistant's own intents handle plain commands at once (prefer_local_intents) and a small model on Ollama (on the server's graphics) the rest, Piper answers; all on the server (docker-compose profile voice). apply.py adds the Wyoming services and Ollama with the agent in `ai`, then creates or updates this pipeline and makes it the preferred one (the phone's Assist and Siri Shortcut use it).",
   "name": "Home (local)",
   "language": "en",
-  "conversation_engine": "conversation.home_ai",
+  "conversation_engine": "conversation.home_assistant",
   "conversation_language": "en",
   "stt_engine": "stt.faster_whisper",
   "stt_language": "en",
