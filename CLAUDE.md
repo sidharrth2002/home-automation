@@ -262,6 +262,8 @@ find). Testing takes over the TV screen, so ask first.
   Opens on `#music` etc. or the last page this session. frontend/screenshot.py's captureBeyondViewport shows the strip
   half-scrolled: check phone pages with a plain 390×844 capture.
   Phone Home is compact (`.paged` rules at the end of styles.css): one-row header, scenes as a quiet 3 × 2 of names.
+  On a phone the lamps are a list (orb, name, slider per row) and the calendar a plain list of days. No backdrop-filter,
+  drift, breathing or rise animations under `.paged`: they made swiping stutter on an iPhone. Check at 430×932 (15 Pro Max).
   Cards are put back where they came from (`homes`), so the sleep card returns into .stack on a wide screen.
 - Direction: everything goes through core (the FastAPI service); Home Assistant is the device layer and carries
   state to the screens. A service's sensors are reported with `core.client.report(entity, state, attrs)` (table

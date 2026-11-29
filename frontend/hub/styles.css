@@ -860,4 +860,29 @@ dialog.event h3 { margin: 10px 40px 20px 0; font: 400 32px/1.08 var(--serif); le
 .paged .scene svg, .paged .scene.hero svg { width: 20px; height: 20px; animation: none; filter: none; color: var(--ink-2); }
 .paged .scene small { display: none; }
 .paged .scene b { font-size: 13.5px; font-weight: 500; line-height: 1.15; white-space: normal; } /* "Welcome home" on two lines */
+/* phone: smooth on an iPhone. Glass blur behind every card and the drifting, breathing glows are what make iOS
+   stutter while swiping, so the cards are a plain tint over the (still) colour field, and nothing moves on its own */
+.paged .card { -webkit-backdrop-filter: none; backdrop-filter: none; animation: none; contain: paint;
+  background: linear-gradient(180deg, var(--glass-hi), transparent 40%), rgba(16, 14, 24, .55); box-shadow: none; }
+.paged .blob, .paged .orb .halo, .paged .light.syncing .orb .halo { animation: none; }
+/* phone Room: the lamps as a list, one row each (orb, name, slider), not four squeezed columns */
+.paged .room { min-height: 0; }
+.paged .orbs { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.paged .light { display: grid; grid-template-columns: 48px minmax(0, 1fr) minmax(0, 44%); grid-template-areas: "orb tag slider" "orb txt slider";
+  align-items: center; gap: 2px 14px; padding: 11px 0; }
+.paged .light + .light { border-top: 1px solid rgba(255,255,255,.06); }
+.paged .light .orb { grid-area: orb; width: 44px; }
+.paged .light .orb:hover { transform: none; }
+.paged .light .orb .halo { inset: -30%; }
+.paged .light .orb .ring { inset: -4px; }
+.paged .light-tag { grid-area: tag; align-self: end; font-size: 9.5px; }
+.paged .light > div { grid-area: txt; align-self: start; min-width: 0; }
+.paged .light-name, .paged .light-meta { text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.paged .light-meta { font-size: 11px; min-height: 0; margin-top: 1px; }
+.paged .light .slider { grid-area: slider; width: 100%; }
+/* phone calendar: a plain list of days, not boxes inside boxes */
+.paged .week { gap: 0; }
+.paged .day, .paged .day.today { padding: 12px 0; border-radius: 0; background: none; border: 0; }
+.paged .day + .day { border-top: 1px solid rgba(255,255,255,.06); }
+.paged .day.today .day-head b, .paged .day.today .day-head span { color: rgb(var(--a1)); }
 
