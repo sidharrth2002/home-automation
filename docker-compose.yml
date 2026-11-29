@@ -120,6 +120,11 @@ services:
       - OLLAMA_KEEP_ALIVE=5m
       - OLLAMA_NUM_PARALLEL=1
       - OLLAMA_MAX_LOADED_MODELS=1
+      - OLLAMA_VULKAN=1  # the Ryzen's Vega graphics through Vulkan (experimental in Ollama)
+    devices:
+      - /dev/dri:/dev/dri
+    group_add:
+      - "${RENDER_GID:-0}"
     volumes:
       - ./data/voice/ollama:/root/.ollama
     ports:
