@@ -1,0 +1,26 @@
+{
+  "id": "calendar_refresh",
+  "alias": "Calendars: refresh linked calendars",
+  "description": "Calendars added by their iCal link (the Remote calendar integration, e.g. Google Calendar's secret address) are only read once a day on their own; this reads them every 15 minutes, so a new event reaches the Hub and the TV soon after.",
+  "mode": "single",
+  "triggers": [
+    {
+      "trigger": "time_pattern",
+      "minutes": "/15"
+    }
+  ],
+  "conditions": [
+    {
+      "condition": "template",
+      "value_template": "{{ integration_entities('remote_calendar') | count > 0 }}"
+    }
+  ],
+  "actions": [
+    {
+      "action": "homeassistant.update_entity",
+      "target": {
+        "entity_id": "{{ integration_entities('remote_calendar') }}"
+      }
+    }
+  ]
+}

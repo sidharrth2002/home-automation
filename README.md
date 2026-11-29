@@ -120,7 +120,7 @@ flowchart LR
         direction TB
         music["Music on the Mac<br/>(system audio, mic, Spotify)"]
         feeds["OneDrive, HL, Trading 212,<br/>FT (all read-only)"]
-        calendar["iCloud calendar"]
+        calendar["iCloud + Google<br/>calendars"]
         claude["Claude<br/>(chat, Code, Desktop)"]
     end
     subgraph mac["Mac, supervised by ./home"]
@@ -481,8 +481,11 @@ claude mcp add-json -s user home-assistant \
 ```
 
 **Calendar.** iCloud over CalDAV, added by `homeassistant.apply` once `ICLOUD_USERNAME` and `ICLOUD_APP_PASSWORD` (an
-app-specific password) are in `.env`. Clicking an event shows its details, with a map link and a join button for
-video calls.
+app-specific password) are in `.env`. Google Calendar (or any calendar with an iCal link) through its private
+"Secret address in iCal format": copy it, then `bin/add-calendar Google`, which hands it from the clipboard straight to
+Home Assistant's Remote calendar integration without printing it. Home Assistant only reads such a link once a day,
+so the `calendar_refresh` automation reads it every 15 minutes. Every calendar shows together on the Hub and the TV.
+Clicking an event shows its details, with a map link and a join button for video calls.
 
 **TV remote.** The Hub's TV card has a D-pad, back and home, play/pause, mute, volume (hold to repeat), power and
 buttons that open Netflix, YouTube, Spotify and the rest.
@@ -508,7 +511,7 @@ I edit these rather than using the UI so the repo stays the source of truth.
 | `helpers.json` | toggles, timers, sliders |
 | `templates/` | daylight and desk lamp target sensors |
 | `scripts/` | Welcome home, Party, Chill, Movie, Sleep (and its `sleep_lights`), All off, `music_command`, the sleep timer's start / cancel / extend, `spotify_queue` (Up next: add, jump, search) |
-| `automations/` | TV lighting, desk lamp, manual hold, away |
+| `automations/` | TV lighting, desk lamp, manual hold, away, calendar refresh |
 | `dashboards/home.json` | the standard Home Assistant dashboard (`/home-hub`) |
 | `voice.json` | what Claude can see and control |
 
@@ -537,7 +540,7 @@ tv-app/             the Android TV app and screensaver, and the scripts that dep
 homeassistant/      Home Assistant config as code, and apply.py
 frontend/hub/       the Hub (demo.js is its demo mode), plus screenshot.py and readme_images.py
 presence/           phone on the Wi-Fi -> home or away
-bin/                audiotee, ha, task, install-skill, install-mcp, check-commit, ha-mcp-headers
+bin/                audiotee, ha, add-calendar, task, install-skill, install-mcp, check-commit, ha-mcp-headers
 tests/              one suite per part: python -m tests.test_<part>
 ```
 
