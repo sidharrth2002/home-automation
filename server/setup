@@ -78,6 +78,8 @@ fi
 if [[ ! -f .env ]]; then
   need ".env (run server/move-from-mac on the Mac first)"
 else
+  # a .env without a final newline would glue the first added key onto its last line (it did, 2026-11-29)
+  [[ -s .env && -n $(tail -c1 .env) ]] && echo >> .env
   add() {  # add KEY=VALUE unless KEY is already set
     grep -q "^$1=" .env && return
     if [[ $CHECK ]]; then need ".env $1"; else echo "$1=$2" >> .env; echo "  .env: $1=$2"; fi

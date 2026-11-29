@@ -296,6 +296,11 @@ find). Testing takes over the TV screen, so ask first.
 
 ## Gotchas
 
+- The move to the server (2026-11-29) turned up: BlueZ keeps the cabinet strip's link open after the backlight
+  process stops, and a connected strip doesn't advertise, so every restart lost it (`release_stale` in
+  backlight/strip.py lets it go before scanning); the Mac's `.env` has no final newline, so `server/setup` glued
+  COMPOSE_FILE onto the last line (it now adds one first); `bin/ha` read HA_HTTP before .env (now from .env, so on a
+  Mac pointed at the server it reaches the server); stress-ng's "failed: 0" read as a failure.
 - HA serves `/local/` with month-long caching: cache-bust with a query string or a new file name.
 - The Mac's Spotify app says "playing" while it's only remote-controlling the TV; decide by audio, not that state.
 - iOS redraws widgets when it likes; a Scriptable tap always opens Scriptable. Shortcuts (from `widget shortcuts`)

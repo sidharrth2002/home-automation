@@ -12,6 +12,7 @@ import colorsys
 import logging
 import math
 import os
+import shutil
 import time
 
 from bleak import BleakClient, BleakScanner
@@ -69,6 +70,27 @@ def frame_rgb(frame: dict) -> tuple[int, int, int]:
     return tuple(round(c * dim) for c in rgb)
 
 
+async def release_stale():
+    """Linux: BlueZ keeps a link open after the process that made it is stopped (a restart), and a connected strip
+    stops advertising, so no scan would find it again. Let any such link go first. (macOS drops it with the process.)"""
+    if not shutil.which("bluetoothctl"):
+        return
+    try:
+        proc = await asyncio.create_subprocess_exec("bluetoothctl", "devices", "Connected",
+                                                    stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
+        out, _ = await asyncio.wait_for(proc.communicate(), 10)
+        for line in out.decode(errors="replace").splitlines():
+            parts = line.split(" ", 2)  # Device <address> <name>
+            if len(parts) == 3 and parts[0] == "Device" and parts[2].startswith(NAME_PREFIX):
+                rel = await asyncio.create_subprocess_exec("bluetoothctl", "disconnect", parts[1],
+                                                           stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
+                await asyncio.wait_for(rel.wait(), 10)
+                log.info("released a link to %s left over from before", parts[2].strip())
+                await asyncio.sleep(2)  # it advertises again shortly after
+    except (OSError, asyncio.TimeoutError) as e:
+        log.debug("bluetoothctl: %s", e)
+
+
 class Strip:
     """Keeps a connection open and sends the newest wanted state: (on, (r, g, b), brightness %)."""
 
@@ -116,6 +138,7 @@ class Strip:
             backoff = min(backoff * 2, 60)
 
     async def _connect(self):
+        await release_stale()
         dev = await BleakScanner.find_device_by_filter(
             lambda d, a: (d.name or a.local_name or "").startswith(NAME_PREFIX), timeout=SCAN_S)
         if not dev:
