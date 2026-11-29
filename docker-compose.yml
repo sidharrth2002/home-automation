@@ -121,6 +121,7 @@ services:
       - OLLAMA_NUM_PARALLEL=1
       - OLLAMA_MAX_LOADED_MODELS=1
       - OLLAMA_VULKAN=1  # the Ryzen's Vega graphics through Vulkan (experimental in Ollama)
+      - OLLAMA_IGPU_ENABLE=1  # it's built into the processor, which Ollama skips unless told
     devices:
       - /dev/dri:/dev/dri
     group_add:
