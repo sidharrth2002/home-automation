@@ -113,6 +113,18 @@ async def apply_pipeline(ha, token):
             print(f"voice: {title} added")
             await asyncio.sleep(3)  # its stt./tts. entity appears a moment later
     spec = {k: v for k, v in json.loads((ROOT / "voice_pipeline.json").read_text()).items() if not k.startswith("_")}
+    ai = spec.pop("ai")
+    ollama = rest(token, "/api/config/config_entries/entry?domain=ollama", method="GET")
+    if not ollama:  # docker-compose.yml's ollama, on this machine
+        flow = rest(token, "/api/config/config_entries/flow", {"handler": "ollama"})
+        rest(token, f"/api/config/config_entries/flow/{flow['flow_id']}", {"url": "http://127.0.0.1:11434"})
+        ollama = rest(token, "/api/config/config_entries/entry?domain=ollama", method="GET")
+        print("voice: Ollama added")
+    if not ollama[0].get("num_subentries"):  # the agent: created once, then left to the UI (reconfigure there)
+        flow = rest(token, "/api/config/config_entries/subentries/flow", {"handler": [ollama[0]["entry_id"], "conversation"]})
+        rest(token, f"/api/config/config_entries/subentries/flow/{flow['flow_id']}", ai)
+        print(f"voice: agent {ai['name']} ({ai['model']}) created")
+        await asyncio.sleep(3)
     pipelines = (await ha.call(type="assist_pipeline/pipeline/list"))["pipelines"]
     mine = next((p for p in pipelines if p["name"] == spec["name"]), None)
     if mine:
