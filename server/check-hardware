@@ -109,7 +109,8 @@ if [[ -n $STRESS_MIN ]]; then
   done
   wait $pid; code=$?
   echo
-  if ((code == 0)) && ! grep -qiE "fail|error" data/stress.log; then ok "finished cleanly: no errors in the memory checks"
+  # its own verdict: "failed: 0" is a pass, and real trouble comes as "stress-ng: fail:" / "error:" lines
+  if ((code == 0)) && ! grep -qE "^stress-ng: (fail|error):|failed: [1-9]" data/stress.log; then ok "finished cleanly: no errors in the memory checks"
   else warn "stress-ng reported problems (see data/stress.log): a sign of faulty RAM or overheating"; fi
   ((max >= 95)) && warn "peaked at ${max}°C: it throttles there; check the fan and airflow" || ok "peaked at ${max}°C"
 fi

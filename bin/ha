@@ -16,16 +16,25 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-HA = os.environ.get("HA_HTTP", "http://localhost:8123")
+
+
+def env(key, default=None):
+    """From the environment, else .env (on a Mac pointed at the server, HA_HTTP is the server's address)."""
+    if key in os.environ:
+        return os.environ[key]
+    for line in (ROOT / ".env").read_text().splitlines():
+        if line.startswith(f"{key}="):
+            return line.split("=", 1)[1].strip().strip("'\"")
+    return default
+
+
+HA = env("HA_HTTP", "http://localhost:8123")
 SHOW = ("brightness", "rgb_color", "color_temp_kelvin", "app_id", "media_title", "player_state", "temperature",
         "unit_of_measurement", "options", "friendly_name")
 
 
 def token():
-    for line in (ROOT / ".env").read_text().splitlines():
-        if line.startswith("TOKEN="):
-            return line.split("=", 1)[1].strip().strip("'\"")
-    sys.exit("TOKEN missing from .env")
+    return env("TOKEN") or sys.exit("TOKEN missing from .env")
 
 
 def request(path, body=None):
