@@ -38,7 +38,8 @@ lsblk -d -o NAME,SIZE,MODEL,TRAN | sed 's/^/  /'
 if have smartctl; then
   for d in /dev/nvme?n1 /dev/sd?; do
     [[ -e $d ]] || continue
-    if sudo smartctl -H "$d" 2>/dev/null | grep -qiE "PASSED|OK"; then ok "$d health: passed"
+    # read it all first: grep -q stopping early would cut smartctl off, and pipefail calls that a failure
+    if grep -qiE "PASSED|OK" <<< "$(sudo smartctl -H "$d" 2>/dev/null)"; then ok "$d health: passed"
     else warn "$d health: not passed (or not readable): sudo smartctl -a $d"; fi
   done
 fi
