@@ -99,6 +99,8 @@ tests/                python -m tests.<name>; node tests/widget_smoke.js
 ```sh
 ./home up | down | reload | status            # everything / just the Mac-side services
 .venv/bin/python -m homeassistant.apply       # push helpers, templates, scripts, automations, dashboards, the Hub
+                                              #   (ON THE SERVER since the move: it writes HA's config/www there;
+                                              #   on a Mac pointed at the server it refuses)
 bin/ha states <filter>                        # look at entities
 bin/ha call light.turn_on light.desk_lamp brightness_pct=30
 .venv/bin/python -m tests.test_analysis       # also: test_investments, test_t212, test_widget, test_announce,
@@ -296,6 +298,10 @@ find). Testing takes over the TV screen, so ask first.
 
 ## Gotchas
 
+- HA serves /local/ with a month's caching, the Hub's page included, so phones kept an old Hub after every deploy.
+  frontend/hub/index.html is now a loader that never changes: it reads version.txt uncached (written by deploy_hub)
+  and goes to hub.html?v=<version>; the home-screen app starts at index.html?app; the sidebar panel goes straight to
+  hub.html?v=. Edit hub.html for the page itself.
 - The move to the server (2026-11-29) turned up: BlueZ keeps the cabinet strip's link open after the backlight
   process stops, and a connected strip doesn't advertise, so every restart lost it (`release_stale` in
   backlight/strip.py lets it go before scanning); the Mac's `.env` has no final newline, so `server/setup` glued

@@ -18,10 +18,10 @@ sys.path.insert(0, os.getcwd())
 from music_sync.service import load_env
 
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-URL = "http://localhost:8123/local/hub/index.html"
 
 async def main(prefix, click=None):
     load_env()
+    base = os.environ.get("HA_HTTP", "http://localhost:8123").rstrip("/")  # the server's, once the Mac points there
     profile = tempfile.mkdtemp(dir=os.path.dirname(prefix))
     proc = subprocess.Popen([CHROME, "--headless=new", f"--user-data-dir={profile}", "--remote-debugging-port=9333",
                              "--hide-scrollbars", "--force-device-scale-factor=1", "about:blank"],
@@ -43,9 +43,9 @@ async def main(prefix, click=None):
                     if m.get("id") == my:
                         return m.get("result", m.get("error"))
             await cmd("Page.enable"); await cmd("Runtime.enable")
-            await cmd("Page.navigate", url="http://localhost:8123/local/hub/vendor/haws.js")
+            await cmd("Page.navigate", url=f"{base}/local/hub/vendor/haws.js")
             await asyncio.sleep(1)
-            tokens = {"hassUrl": "http://localhost:8123", "clientId": "http://localhost:8123/",
+            tokens = {"hassUrl": base, "clientId": f"{base}/",
                       "access_token": os.environ["TOKEN"], "refresh_token": "", "expires": int(time.time() * 1000) + 3.6e9, "expires_in": 3.6e6}
             if not os.environ.get("HUB_DEMO"):  # demo mode never connects, so it gets no token
                 await cmd("Runtime.evaluate", expression=f"localStorage.hassTokens = {json.dumps(json.dumps(tokens))}")
@@ -56,7 +56,7 @@ async def main(prefix, click=None):
             ph = int(os.environ.get("HUB_PHONE_H", "2200"))
             for name, w, h, mobile in (("desktop", dw, dh, False), ("phone", 390, ph, True)):
                 await cmd("Emulation.setDeviceMetricsOverride", width=w, height=h, deviceScaleFactor=2 if mobile else scale, mobile=mobile)
-                await cmd("Page.navigate", url=URL + (f"?{query}" if query else ""))
+                await cmd("Page.navigate", url=f"{base}/local/hub/index.html" + (f"?{query}" if query else ""))
                 await asyncio.sleep(5)
                 if os.environ.get("HUB_REDACT"):
                     css = ".ev b,.ev span,.ev small,.calendar .kicker{filter:blur(6px)}"  # every calendar text, the header's "Next ·" too

@@ -36,6 +36,7 @@ def deploy_hub():
             out.write_text(src.read_text().replace("__VERSION__", version))
         else:
             shutil.copy2(src, out)
+    (dest / "version.txt").write_text(version)  # index.html (never changes) reads it uncached and goes to hub.html?v=
     print(f"hub: deployed {len(files)} files (v{version})")
     if fresh_www:
         print("hub: created config/www — restart Home Assistant once so it starts serving /local/")
@@ -110,6 +111,9 @@ async def apply_voice(ha):
 
 async def main():
     load_env()
+    if os.environ.get("HOME_DOCKER") == "0":  # a Mac pointed at the server (server/use-server): HA's config lives there
+        raise SystemExit("Home Assistant runs on the server, and so does its config folder: run this there\n"
+                         "  ssh <user>@<server> 'cd home-automation && git pull && .venv/bin/python -m homeassistant.apply'")
     token = os.environ["TOKEN"]
     ha = await HA.connect(token)
     pump = asyncio.create_task(_drain(ha))
@@ -148,7 +152,7 @@ async def main():
                       icon="mdi:creation", show_in_sidebar=True, require_admin=False, mode="storage")
     # A "Webpage" dashboard: HA renders the page full-bleed in its own frame, same origin as the login.
     await ha.call(type="lovelace/config/save", url_path=HUB_DASH,
-                  config={"strategy": {"type": "iframe", "url": f"/local/{HUB}/index.html?v={version}"}})
+                  config={"strategy": {"type": "iframe", "url": f"/local/{HUB}/hub.html?v={version}"}})
     print(f"hub: {HA_HTTP}/{HUB_DASH}  (or full-screen: {HA_HTTP}/local/{HUB}/index.html)")
     pump.cancel()
     await ha.ws.close()

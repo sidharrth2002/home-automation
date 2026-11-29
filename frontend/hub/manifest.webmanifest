@@ -2,7 +2,7 @@
   "name": "Home",
   "short_name": "Home",
   "description": "Lights, music sync, desk lamp, TV and calendar.",
-  "start_url": "/local/hub/index.html",
+  "start_url": "/local/hub/index.html?app",
   "scope": "/local/hub/",
   "display": "standalone",
   "background_color": "#07070b",
