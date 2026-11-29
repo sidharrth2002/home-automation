@@ -1,0 +1,37 @@
+{
+  "id": "bedside_dial",
+  "alias": "Bedside: dial sets the lamps' brightness",
+  "description": "The bedside box's dial (esphome/bedside.yaml, a potentiometer, 0-100 %, sent only when it moves) sets the brightness of the room's lamps that are on. It never turns a lamp on or off, and a reading after the box reconnects is ignored, so it can't undo a scene by itself.",
+  "mode": "restart",
+  "triggers": [
+    {
+      "trigger": "state",
+      "entity_id": "sensor.bedside_dial"
+    }
+  ],
+  "conditions": [
+    {
+      "condition": "template",
+      "value_template": "{{ trigger.from_state is not none and trigger.from_state.state | is_number and trigger.to_state.state | is_number }}"
+    },
+    {
+      "condition": "template",
+      "value_template": "{{ lamps | count > 0 }}"
+    }
+  ],
+  "variables": {
+    "lamps": "{{ ['light.wiz_rgbw_tunable_624d4e', 'light.desk_lamp', 'light.wiz_rgbw_tunable_4b472c', 'light.tv_backlight'] | select('is_state', 'on') | list }}"
+  },
+  "actions": [
+    {
+      "action": "light.turn_on",
+      "target": {
+        "entity_id": "{{ lamps }}"
+      },
+      "data": {
+        "brightness_pct": "{{ [trigger.to_state.state | int, 1] | max }}",
+        "transition": 0.4
+      }
+    }
+  ]
+}

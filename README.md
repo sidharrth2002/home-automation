@@ -512,7 +512,7 @@ I edit these rather than using the UI so the repo stays the source of truth.
 | `helpers.json` | toggles, timers, sliders |
 | `templates/` | daylight and desk lamp target sensors |
 | `scripts/` | Welcome home, Party, Chill, Movie, Sleep (and its `sleep_lights`), All off, `music_command`, the sleep timer's start / cancel / extend, `spotify_queue` (Up next: add, jump, search) |
-| `automations/` | TV lighting, desk lamp, manual hold, away, calendar refresh |
+| `automations/` | TV lighting, desk lamp, manual hold, away, calendar refresh, the bedside box |
 | `dashboards/home.json` | the standard Home Assistant dashboard (`/home-hub`) |
 | `voice.json` | what Claude can see and control |
 
@@ -541,6 +541,7 @@ tv-app/             the Android TV app and screensaver, and the scripts that dep
 homeassistant/      Home Assistant config as code, and apply.py
 frontend/hub/       the Hub (demo.js is its demo mode), plus screenshot.py and readme_images.py
 presence/           phone on the Wi-Fi -> home or away
+esphome/            the bedside box: an ESP8266 with a dial for the lamps (ESPHome; Wi-Fi set from a phone, not stored here)
 bin/                audiotee, ha, add-calendar, task, install-skill, install-mcp, check-commit, ha-mcp-headers
 tests/              one suite per part: python -m tests.test_<part>
 ```

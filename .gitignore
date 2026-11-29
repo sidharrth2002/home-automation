@@ -22,3 +22,8 @@ tv-app/local.properties
 *.HEIC
 tv-app/app/src/debug/
 tv-app/app/src/test/snapshots/
+
+# ESPHome (the bedside box): its tools, build output and keys
+esphome/.venv/
+esphome/.esphome/
+esphome/secrets.yaml

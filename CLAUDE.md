@@ -447,3 +447,18 @@ find). Testing takes over the TV screen, so ask first.
 - `remote_calendar` polls once a day (SCAN_INTERVAL); automations/calendar_refresh.json calls
   homeassistant.update_entity on `integration_entities('remote_calendar')` every 15 minutes.
 
+## The bedside box (esphome/)
+
+- An ESP8266 (WeMos D1 R1: Uno-shaped, CH340, only a RESET button) running ESPHome, in Home Assistant's ESPHome
+  integration as "Bedside". esphome/bedside.yaml; tools in esphome/.venv (not in git), keys in esphome/secrets.yaml
+  (not in git, 0600, random api_key + ota_password). Update over Wi-Fi: `esphome/.venv/bin/esphome run
+  esphome/bedside.yaml --device <its address> --no-logs` (Docker on the Mac has no mDNS, so bedside.local may not
+  resolve from HA; the integration was added by IP). USB only for a first flash (/dev/cu.usbserial-*).
+- Wi-Fi is never in the repo: the board's captive portal ("Bedside setup") takes it from a phone. 2.4 GHz only.
+- The board only reports; behaviour is in automations/bedside_*.json: the dial (sensor.bedside_dial, pot on A0,
+  inverted in firmware so clockwise = brighter, sent only on ≥2-point moves) sets brightness of lamps that are on and
+  never switches one on/off, and ignores the first reading after a reconnect; binary_sensor.bedside_sleep_button
+  (GPIO0 to GND, no button wired yet) runs script.sleep_mode; the module's blue LED glows while sensor.sleep_timer is on.
+- Music sync, while on, sets brightness itself and overrides the dial.
+- Next: a VS1838B receiver for the kit's IR remote (the user's kit has the KY-022 carrier board but no sensor).
+
