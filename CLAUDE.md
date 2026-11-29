@@ -81,6 +81,8 @@ investments/          Hargreaves Lansdown client (hl.py, lockout-safe), FT price
 backlight/            the Bluetooth LED strip behind the cabinet (MELK/ELK-BLEDOM), as light.tv_backlight
 media/                qBittorrent + Jellyfin (compose profile media, LAN-only); `python -m media setup` configures both
 spotify_queue/        Spotify's Up next for the Hub: sensor.spotify_queue/_search; script.spotify_queue (add/skip/search)
+hostwatch/            the Hub's Server card (desktop only): this machine's logs (*.log, docker logs, journalctl) and vitals,
+                      as `hostwatch` events, only while a Hub fires `hostwatch_watch` (every 15 s; {hello} = send the backlog)
 photos/               OneDrive photos via Microsoft Graph: picks a few good ones (faces, people, you) for the Hub
 widget/               iPhone Scriptable widget (home.js) + its feed, webhook actions and signed Shortcuts (__main__.py)
 presence/             phone-on-Wi-Fi home/away (needs PRESENCE_PHONE_MAC; not currently running)
@@ -100,7 +102,7 @@ tests/                python -m tests.<name>; node tests/widget_smoke.js
 bin/ha states <filter>                        # look at entities
 bin/ha call light.turn_on light.desk_lamp brightness_pct=30
 .venv/bin/python -m tests.test_analysis       # also: test_investments, test_t212, test_widget, test_announce,
-                                              #   test_photos, test_backlight
+                                              #   test_photos, test_backlight, test_hostwatch
 node tests/widget_smoke.js                    # widget script against a strict Scriptable stand-in
 HARNESS_FEED=<feed.json> WIDGET_JS=data/widget/Home.js node tests/widget_smoke.js   # which taps a fresh draw gets
 .venv/bin/python -m widget install --copy     # widget script with the private addresses filled in, to the clipboard
@@ -132,7 +134,13 @@ find). Testing takes over the TV screen, so ask first.
 - Scripts: party/chill/movie/all_off, `music_command` (play/pause/skip), `welcome_home`, `sleep_mode` (lights only,
   never the TV: desk lamp off, then the TV lamps and strip step from a warm glow to dark over ~12 min; mode restart; every other
   scene starts with `script.turn_off script.sleep_mode` so it can't dim them later).
-- Events: `home_say` {text, target: mac|tv, voice?, rate?}; `music_sync_command` {command}; `widget_ping`.
+- Events: `home_say` {text, target: mac|tv, voice?, rate?}; `music_sync_command` {command}; `widget_ping`;
+  `hostwatch_watch` {hello?} (the Hub's Server card, while on screen) and `hostwatch` {host, os, vitals, lines:
+  [[t, source, level, text]], backlog?}. Both are excluded from the recorder in configuration.yaml (`recorder:
+  exclude: event_types`; not in git, so a fresh config needs it again) or a watched card writes a row a second.
+  Masking secrets is hostwatch's job (`redact`, tests/test_hostwatch.py): add a pattern there before a service
+  logs a new kind of secret. Each machine running the stack streams; the card switches between them (a server
+  is picked over the Mac). Linux reads the whole journal through the `systemd-journal` group (server/setup).
 - Feeds published by services (REST states, gone after an HA restart until republished): `sensor.investments`,
   `sensor.investment_<sedol>`, `sensor.trading212`, `sensor.system_health`, `sensor.photo_library` (% of the library looked at), `sensor.premium_bonds` (Hub: NS&I group + health tile),
   `sensor.photo_frame` (photos: src, bg, label,

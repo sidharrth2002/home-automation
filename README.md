@@ -63,6 +63,13 @@ a song to jump to it, or search and add one.
   </tr>
 </table>
 
+<img src="docs/hub-server.jpg" width="100%" alt="The Server card: the machine's processor, temperature, memory, disk, Wi-Fi and uptime, over a live log you can filter">
+
+**Server.** On a desk-sized screen there's a card for the machine the home runs on: its processor, temperature,
+memory, disk and Wi-Fi signal, over a live log of everything on it (the home's own services, Home Assistant and the
+other containers, the system log) that I can filter by source, level or text. It streams through Home Assistant only
+while the card is on screen, with anything that looks like a password or key masked before it leaves the machine.
+
 <img src="docs/tv.jpg" width="100%" alt="The Hub as an app on the TV">
 
 **On the TV** the Hub is a native Android TV app (Kotlin and Compose for TV) with its own tile in the launcher: the
@@ -542,6 +549,7 @@ backlight/          the Bluetooth LED strip behind the cabinet
 photos/             OneDrive photos: index, judge, pick, show
 sleep/              the music sleep timer (Spotify on the TV, the room winding down, the TV's own timer)
 spotify_queue/      Spotify's Up next for the Hub: the queue, jump to a track, search and add
+hostwatch/          the Hub's Server card: this machine's live logs and vitals, sent only while someone's looking
 media/              torrents (qBittorrent) into a library Jellyfin streams to the TV: python -m media setup
 investments/        Hargreaves Lansdown, Trading 212, FT prices, fund exposure, Premium Bonds
 core/               the central state: SQLite, the API, publishing to Home Assistant, the task worker

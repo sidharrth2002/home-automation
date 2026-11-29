@@ -3,7 +3,7 @@
   .venv/bin/python frontend/readme_images.py      (the Hub is served by Home Assistant, so ./home up first)
 
 Writes docs/hero.jpg (the screensaver on a TV and the Hub on a phone), docs/hub.jpg (the top of the Hub),
-docs/hub-money.jpg, docs/hub-health.jpg and docs/tv.jpg (the TV layout on a TV). The photos in them are the guest
+docs/hub-money.jpg, docs/hub-health.jpg, docs/hub-server.jpg and docs/tv.jpg (the TV layout on a TV). The photos in them are the guest
 set: Wikimedia Commons landscapes, each credited on screen.
 """
 import os
@@ -73,7 +73,7 @@ def frame(**kw) -> str:
 def main():
     with tempfile.TemporaryDirectory() as d:
         t = Path(d)
-        shoot(t / "hub", HUB_SCALE="2", HUB_CLIP="^#calendar #invest #health")
+        shoot(t / "hub", HUB_SCALE="2", HUB_CLIP="^#calendar #invest #health #server")
         shoot(t / "ambient", HUB_QUERY="ambient=1", HUB_SIZE="1920x1080")
         shoot(t / "tv", HUB_QUERY="tv=1", HUB_SIZE="1920x1080")
         Image.open(t / "tv-desktop.png").crop((0, 0, 1920, 1080)).save(t / "tv-screen.png")
@@ -83,6 +83,7 @@ def main():
         save(Image.open(t / "hub-desktop-top.png"), "hub.jpg", 2400)
         save(Image.open(t / "hub-desktop-invest.png"), "hub-money.jpg", 2400)
         save(Image.open(t / "hub-desktop-health.png"), "hub-health.jpg", 1400)
+        save(Image.open(t / "hub-desktop-server.png"), "hub-server.jpg", 2400)
 
         hero = frame(w=1800, h=1040, tvx=110, tvy=96, tvw=1270, px=1330, py=230, pw=380, body=f"""
           <div class="tv"><div class="screen"><img src="file://{t}/ambient-desktop.png"></div><div class="stand"></div><div class="base"></div></div>

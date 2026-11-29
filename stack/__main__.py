@@ -59,6 +59,7 @@ def services():
         out["home_button"] = [PY, "-m", "home_button"]
         out["sleep"] = [PY, "-m", "sleep"]  # the music sleep timer (Spotify on the TV, the TV's own timer over adb)
     out["spotify_queue"] = [PY, "-m", "spotify_queue"]  # the Hub's Up next (Spotify's queue; search and add)
+    out["hostwatch"] = [PY, "-m", "hostwatch"]  # the Hub's Server tab: this machine's logs and vitals, while watched
     if shutil.which("rclone") and "[onedrive]" in rclone_config():  # photos, once OneDrive is signed in
         out["photos"] = [PY, "-m", "photos", "--watch"]
     return pick(out)

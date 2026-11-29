@@ -182,3 +182,35 @@ export function demo(now = Date.now()) {
   ].sort((a, b) => new Date(a.start.dateTime ?? a.start.date) - new Date(b.start.dateTime ?? b.start.date));
   return { entities: E, events };
 }
+
+// The Server card: a made-up machine's vitals and a log that keeps going, fed to the card as hostwatch events would be.
+export function demoServer(emit) {
+  const r = rng(29);
+  const now = () => Date.now() / 1000;
+  const SAY = [
+    ["core", "info", "INFO core: GET /v1/portfolio 200 (4 ms)"],
+    ["core", "info", "INFO core: task photos.library finished in 41.2 s"],
+    ["homeassistant", "info", "INFO (MainThread) [homeassistant.components.websocket_api] Connected"],
+    ["music_sync", "info", "INFO music_sync: tempo 122 bpm · mode auto"],
+    ["spotify_queue", "info", "INFO spotify_queue: queue refreshed (12 tracks)"],
+    ["backlight", "info", "INFO backlight: strip connected · amber 40%"],
+    ["widget", "info", "INFO widget: feed written (3.1 kB)"],
+    ["system", "info", "Started apt-daily.service - Daily apt download activities."],
+    ["sleep", "info", "INFO sleep: playlists refreshed (24)"],
+    ["home_button", "info", "INFO home_button: TV app's Home button service in place"],
+    ["investments", "warn", "WARNING investments: Trading 212 rate limited; next try in 60 s"],
+    ["homeassistant", "warn", "WARNING (MainThread) [homeassistant.components.wiz] Bulb at the desk didn't answer; retrying"],
+    ["photos", "error", "ERROR photos: OneDrive returned 503; trying again in 10 min"],
+  ];
+  const line = (t) => { const [src, lvl, text] = SAY[Math.floor(r() * (r() < .85 ? 10 : SAY.length))]; return [t, src, lvl, text]; };
+  const backlog = Array.from({ length: 60 }, (_, i) => line(now() - (60 - i) * 7));
+  let cpu = 7;
+  const vitals = () => {
+    cpu = Math.max(2, Math.min(60, cpu + (r() - .5) * 6));
+    return { cpu: +cpu.toFixed(1), load: .4, cores: 12, temp: 46 + cpu / 6, mem_total: 7.2e9, mem_used: 2.1e9 + cpu * 1e7,
+      disk_total: 234e9, disk_used: 19.4e9, wifi_dbm: -54, uptime: 3 * 86400 + 4 * 3600 };
+  };
+  const base = { host: "homeserver", os: "Debian GNU/Linux 13 (trixie)" };
+  emit({ ...base, vitals: vitals(), backlog: true, lines: backlog });
+  setInterval(() => emit({ ...base, vitals: vitals(), lines: r() < .55 ? [line(now())] : [] }), 1500);
+}
