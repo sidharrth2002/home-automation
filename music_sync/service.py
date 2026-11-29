@@ -24,7 +24,7 @@ import websockets
 from . import capture
 from .analysis import HOP, Analyzer
 from .engine import BeatEngine
-from .lights import Lights
+from .lights import BACKLIGHT, Lights
 from .nowplaying import NowPlaying
 from .show import Show, daylight
 
@@ -33,6 +33,7 @@ log = logging.getLogger("music_sync")
 HA_URL = os.environ.get("HA_URL", "ws://localhost:8123/api/websocket")
 HA_HTTP = os.environ.get("HA_HTTP", "http://localhost:8123")
 SWITCH = "input_boolean.music_sync"
+STRIP = "light.tv_backlight"  # the cabinet strip (the backlight service's template light)
 MODE = "input_select.music_sync_mode"
 SENSITIVITY = "input_number.music_sync_sensitivity"
 LATENCY = "input_number.music_sync_latency"
@@ -119,6 +120,8 @@ class Controller:
         self.now_playing = NowPlaying()
         self.session: asyncio.Task | None = None
         self.ha: HA | None = None
+        self.lights: Lights | None = None  # the running show's lights
+        self.light_keys: dict[str, str] = {}  # light entity -> its key in Lights.held (a WiZ MAC, or the strip)
         self.token = ""
         self._bg: set[asyncio.Task] = set()
 
@@ -141,6 +144,10 @@ class Controller:
         if COLOURS not in states:
             await self.ha.call(type="input_select/create", name="Music Sync Colours", icon="mdi:palette",
                                options=[ALBUM_ART, MUSIC_KEY], initial=MUSIC_KEY)
+        # Home Assistant's WiZ lights are known by MAC, as the show knows its bulbs
+        self.light_keys = {e["entity_id"]: e["unique_id"].lower() for e in await self.ha.call(type="config/entity_registry/list")
+                           if e.get("platform") == "wiz" and e["entity_id"].startswith("light.")}
+        self.light_keys[STRIP] = BACKLIGHT
         states = {s["entity_id"]: s for s in await self.ha.call(type="get_states")}
         for eid in (*WATCHED, self.cast):
             if eid in states:
@@ -211,10 +218,31 @@ class Controller:
             elif state == "off" and running:
                 self.session.cancel()
 
+    def on_light_call(self, data: dict):
+        """A light switched off by hand mid-show (Hub, TV app, phone, Claude...) leaves the show and stays off,
+        whatever the mode; switched back on, the mode has it again. Seen as the service call, not the light's state,
+        which the show itself keeps changing."""
+        if data.get("domain") != "light" or self.lights is None:
+            return
+        service = data.get("service")
+        ids = (data.get("service_data") or {}).get("entity_id") or []
+        ids = [i.strip() for i in ids.split(",")] if isinstance(ids, str) else ids
+        if "all" in ids:
+            ids = list(self.light_keys)
+        for eid in ids:
+            key = self.light_keys.get(eid)
+            if key is None:
+                continue
+            if service == "turn_off" or (service == "toggle" and key not in self.lights.held):
+                self.lights.hold(key, True)
+            elif service in ("turn_on", "toggle"):
+                self.lights.hold(key, False)
+
     async def run_session(self):
         lights = Lights()
         try:
             await lights.start()
+            self.lights = lights
             analyzer, show = Analyzer(), Show(lights.outputs)
             classic, classic_buf = BeatEngine(), []
             last_status = time.monotonic()
@@ -266,6 +294,7 @@ class Controller:
         except Exception:
             log.exception("music sync failed")
         finally:
+            self.lights = None
             await asyncio.shield(lights.stop())
             log.info("music sync stopped, lights restored")
             self.publish_status()
@@ -352,6 +381,7 @@ class Controller:
                 pump = asyncio.create_task(self._pump())
                 await self.ha.call(type="subscribe_events", event_type="state_changed")
                 await self.ha.call(type="subscribe_events", event_type=COMMAND_EVENT)
+                await self.ha.call(type="subscribe_events", event_type="call_service")  # lights switched by hand
                 await self.ensure_helpers()
                 log.info("connected to Home Assistant")
                 backoff = 1
@@ -369,6 +399,9 @@ class Controller:
             data = event["data"]
             if event["event_type"] == COMMAND_EVENT:
                 self._background(self.command(data.get("command")))
+                continue
+            if event["event_type"] == "call_service":
+                self.on_light_call(data)
                 continue
             eid = data.get("entity_id")
             if (eid in WATCHED or (eid and eid == self.cast)) and data.get("new_state"):
