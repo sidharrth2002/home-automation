@@ -88,8 +88,11 @@ services:
     image: rhasspy/wyoming-whisper:3.8.1
     container_name: whisper
     restart: unless-stopped
-    # base: a short command in about a second on the server's Ryzen; English only, beam 1 for speed
-    command: --model base-int8 --language en --beam-size 1 --data-dir /data
+    # small: a short command in a couple of seconds on the server's Ryzen (base was quicker but heard "desk lamp" as
+    # "Jess clamp"); the prompt primes it with the home's own words
+    command: >-
+      --model small-int8 --language en --beam-size 1 --data-dir /data
+      --initial-prompt "TV lamp, desk lamp, TV strip, cabinet light, lights, music sync, sleep, Netflix, Spotify."
     volumes:
       - ./data/voice/whisper:/data
     ports:
