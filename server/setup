@@ -20,8 +20,8 @@ need() { echo "  missing: $*"; missing=1; }
 # bluez: the cabinet strip (bleak talks to BlueZ); adb + avahi-utils: the TV's Home button watchdog; rclone: photos
 # from OneDrive; libportaudio2: sounddevice (music sync, if it ever runs here with a USB mic); unattended-upgrades:
 # security fixes by themselves (the Hub is reachable from outside); lm-sensors, smartmontools, stress-ng:
-# server/check-hardware
-PKGS=(git curl python3-venv python3-dev build-essential bluez adb avahi-utils rclone libportaudio2 sqlite3 jq
+# server/check-hardware; rsync: server/move-from-mac copies the Mac's data in with it
+PKGS=(git curl rsync python3-venv python3-dev build-essential bluez adb avahi-utils rclone libportaudio2 sqlite3 jq
       unattended-upgrades lm-sensors smartmontools stress-ng dmidecode pciutils)
 # a PC's Wi-Fi/Bluetooth and AMD graphics need Debian's non-free-firmware (the installer enables it); whichever
 # chip the box has (Realtek, MediaTek or Intel), one of these covers it. Not on a Raspberry Pi.
