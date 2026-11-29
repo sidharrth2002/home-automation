@@ -80,3 +80,29 @@ services:
     ports:
       - "8096:8096"
     profiles: [media]
+
+  # The voice assistant (profile voice): speech to text and a voice for replies, both on this machine, for Home
+  # Assistant's Assist (homeassistant/voice_pipeline.json picks them). Only Home Assistant talks to them, on this
+  # machine's loopback: Home Assistant runs on the host's network on the server. Models download into data/voice/.
+  whisper:
+    image: rhasspy/wyoming-whisper:3.8.1
+    container_name: whisper
+    restart: unless-stopped
+    # base: a short command in about a second on the server's Ryzen; English only, beam 1 for speed
+    command: --model base-int8 --language en --beam-size 1 --data-dir /data
+    volumes:
+      - ./data/voice/whisper:/data
+    ports:
+      - "127.0.0.1:10300:10300"
+    profiles: [voice]
+
+  piper:
+    image: rhasspy/wyoming-piper:2.5.2
+    container_name: piper
+    restart: unless-stopped
+    command: --voice en_GB-jenny_dioco-medium --data-dir /data
+    volumes:
+      - ./data/voice/piper:/data
+    ports:
+      - "127.0.0.1:10200:10200"
+    profiles: [voice]
