@@ -21,13 +21,13 @@
     },
     {
       "action": "light.turn_on",
-      "target": {"entity_id": ["light.wiz_rgbw_tunable_624d4e", "light.wiz_rgbw_tunable_4b472c", "light.tv_backlight"]},
+      "target": {"entity_id": ["light.wiz_rgbw_tunable_624d4e", "light.wiz_rgbw_tunable_4b472c", "light.tv_strip", "light.tv_backlight"]},
       "data": {"rgb_color": [0, 170, 255], "brightness_pct": 8}
     },
     {"delay": {"milliseconds": 350}},
     {
       "action": "light.turn_on",
-      "target": {"entity_id": ["light.wiz_rgbw_tunable_624d4e", "light.wiz_rgbw_tunable_4b472c", "light.tv_backlight"]},
+      "target": {"entity_id": ["light.wiz_rgbw_tunable_624d4e", "light.wiz_rgbw_tunable_4b472c", "light.tv_strip", "light.tv_backlight"]},
       "data": {"rgb_color": [0, 190, 255], "brightness_pct": 22}
     },
     {
@@ -37,7 +37,7 @@
     {"delay": {"milliseconds": 350}},
     {
       "action": "light.turn_on",
-      "target": {"entity_id": ["light.wiz_rgbw_tunable_624d4e", "light.wiz_rgbw_tunable_4b472c", "light.tv_backlight"]},
+      "target": {"entity_id": ["light.wiz_rgbw_tunable_624d4e", "light.wiz_rgbw_tunable_4b472c", "light.tv_strip", "light.tv_backlight"]},
       "data": {"rgb_color": [40, 210, 255], "brightness_pct": 40}
     },
     {
@@ -51,7 +51,7 @@
     {"delay": {"milliseconds": 2500}},
     {
       "action": "light.turn_on",
-      "target": {"entity_id": ["light.wiz_rgbw_tunable_624d4e", "light.wiz_rgbw_tunable_4b472c", "light.tv_backlight"]},
+      "target": {"entity_id": ["light.wiz_rgbw_tunable_624d4e", "light.wiz_rgbw_tunable_4b472c", "light.tv_strip", "light.tv_backlight"]},
       "data": {"color_temp_kelvin": 2700, "brightness_pct": 20}
     },
     {

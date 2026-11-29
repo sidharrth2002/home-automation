@@ -17,6 +17,14 @@
         "right TV lamp"
       ]
     },
+    "light.tv_strip": {
+      "name": "TV strip",
+      "aliases": [
+        "TV strip",
+        "TV light strip",
+        "strip behind the TV"
+      ]
+    },
     "light.desk_lamp": {
       "aliases": [
         "Desk lamp",

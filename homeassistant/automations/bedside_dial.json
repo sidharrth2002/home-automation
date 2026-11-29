@@ -20,7 +20,7 @@
     }
   ],
   "variables": {
-    "lamps": "{{ ['light.wiz_rgbw_tunable_624d4e', 'light.desk_lamp', 'light.wiz_rgbw_tunable_4b472c', 'light.tv_backlight'] | select('is_state', 'on') | list }}"
+    "lamps": "{{ ['light.wiz_rgbw_tunable_624d4e', 'light.desk_lamp', 'light.wiz_rgbw_tunable_4b472c', 'light.tv_strip', 'light.tv_backlight'] | select('is_state', 'on') | list }}"
   },
   "actions": [
     {

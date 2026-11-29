@@ -70,6 +70,7 @@ object Ids {
     val lights = listOf(
         Triple("light.wiz_rgbw_tunable_624d4e", "TV lamp", "TV · 1"), Triple("light.desk_lamp", "Desk lamp", "Desk"),
         Triple("light.wiz_rgbw_tunable_4b472c", "TV lamp", "TV · 2"), Triple("light.tv_backlight", "Cabinet", "Strip"),
+        Triple("light.tv_strip", "TV strip", "Behind TV"),
     )
     const val DESK = "light.desk_lamp"
     const val STRIP = "light.tv_backlight"
