@@ -12,6 +12,7 @@ bold() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 ok() { printf '  \033[32mok\033[0m    %s\n' "$*"; }
 warn() { printf '  \033[33mcheck\033[0m %s\n' "$*"; WARNED=1; }
 WARNED=0
+PATH="$PATH:/usr/sbin:/sbin"  # dmidecode and smartctl live there, outside a normal Debian user's PATH
 have() { command -v "$1" >/dev/null; }
 
 bold "Processor"
