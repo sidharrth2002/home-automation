@@ -341,21 +341,25 @@ fun AppsRow(ctx: Ctx, modifier: Modifier = Modifier, first: androidx.compose.ui.
             onScreensaver: () -> Unit = {}, onSleep: () -> Unit = {}) {
     val context = LocalContext.current
     // the sleep timer's way in from Home (its strip is on the Music page); the time left while one runs
-    val sleepLabel = if (sleeping(ctx)) "Sleep · ${rememberSleepLeft(ctx.s["sensor.sleep_timer"]?.str("ends_at"))}" else "Sleep timer"
+    val sleepLabel = if (sleeping(ctx)) rememberSleepLeft(ctx.s["sensor.sleep_timer"]?.str("ends_at")) else "Sleep"
     Row(modifier.fillMaxWidth().oneStepAtATime(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         val apps = remember { TV_APPS.filter { !it.onlyIfInstalled || installed(context, it.pkg) } }
         for ((i, app) in apps.withIndex()) {
             val banner = rememberBanner(app.pkg)
             var focused by remember { androidx.compose.runtime.mutableStateOf(false) }
-            // calm: the brand colours rest dimmed and only come up when the tile is focused
-            val dim by animateFloatAsState(if (focused) 1f else .42f, tween(350), label = "dim")
+            // calm: the logos rest dim and greyed, and come up in full colour only on the focused tile
+            val dim by animateFloatAsState(if (focused) 1f else 0f, tween(350), label = "dim")
+            val grey = remember(dim) {
+                androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(.25f + .75f * dim) })
+            }
             Pressable(onClick = { if (!launch(context, app.pkg)) ctx.toast("${app.name} isn't installed") },
-                modifier = Modifier.weight(1f).then(if (i == 0 && first != null) Modifier.focusRequester(first) else Modifier)
+                // a TV banner's own 16:9, so none is cropped
+                modifier = Modifier.width(117.dp).then(if (i == 0 && first != null) Modifier.focusRequester(first) else Modifier)
                     .onFocusChanged { focused = it.isFocused },
                 shape = RoundedCornerShape(14.dp), glow = app.brand, scale = 1.03f) {
-                Box(Modifier.fillMaxWidth().height(66.dp).graphicsLayer { alpha = dim }
+                Box(Modifier.fillMaxWidth().height(66.dp).graphicsLayer { alpha = .5f + .5f * dim }
                     .background(Brush.linearGradient(listOf(app.brand, app.brand.copy(alpha = .55f)))), contentAlignment = Alignment.Center) {
-                    if (banner != null) androidx.compose.foundation.Image(banner, app.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    if (banner != null) androidx.compose.foundation.Image(banner, app.name, contentScale = ContentScale.Crop, colorFilter = grey, modifier = Modifier.fillMaxSize())
                     else Text(app.name, style = Hub.text(13.sp, Color.White, 700))
                 }
             }
@@ -368,9 +372,10 @@ fun AppsRow(ctx: Ctx, modifier: Modifier = Modifier, first: androidx.compose.ui.
             Triple("Google TV", HubIcons.home) { com.sid.home.HomeRedirect.chooseGoogleTv(context); launch(context, com.sid.home.HomeRedirect.GOOGLE_TV) },
             Triple("Settings", HubIcons.reactor) { com.sid.home.HomeRedirect.openSettings(context) },
         )) {
-            Pressable(onClick = { open() }, modifier = Modifier.weight(.62f), shape = RoundedCornerShape(14.dp), color = Hub.glass, scale = 1.03f) {
+            Pressable(onClick = { open() }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp), color = Hub.glass, scale = 1.03f) {
                 Column(Modifier.fillMaxWidth().height(66.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    HubIcon(icon, Hub.ink2, 16.dp); Spacer(Modifier.height(5.dp)); Text(label, style = Hub.text(10.sp, Hub.ink2, 500))
+                    HubIcon(icon, Hub.ink2, 18.dp); Spacer(Modifier.height(6.dp))
+                    Text(label, style = Hub.text(11.sp, Hub.ink2, 500), maxLines = 1, softWrap = false)
                 }
             }
         }
