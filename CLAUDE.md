@@ -464,6 +464,23 @@ find). Testing takes over the TV screen, so ask first.
   automated grabbing (Sonarr/Radarr/Prowlarr against pirate trackers). A VPN (gluetun in front of qBittorrent) is
   offered, not built: it needs the user's provider.
 
+## Voice assistant (compose profile `voice`, server)
+
+- Whisper (wyoming-whisper 3.8.1, small-int8, English, a prompt with the home's words; ~3.8 s a command on the Ryzen;
+  base misheard "desk lamp" as "Jess clamp") and Piper (2.5.2, en_GB-jenny_dioco-medium) on 127.0.0.1:10300/10200;
+  apply.py adds them as Wyoming entries and the pipeline in homeassistant/voice_pipeline.json ("Home (local)",
+  preferred): Home Assistant's own intents. Run apply ON the server.
+- Piper's downloader stopped short twice (58.9 of 63.2 MB, "INVALID_PROTOBUF"): fetch a voice with curl -C - and
+  check its size against Hugging Face's.
+- A local LLM was tried and switched off (profile `ai`, not in COMPOSE_PROFILES; see docker-compose.yml): even on the
+  Vega via Vulkan (OLLAMA_VULKAN + OLLAMA_IGPU_ENABLE, /dev/dri) HA's ~4k-token prompt took 18 s+, qwen2.5:3b and
+  qwen3:4b-instruct answered badly, and memory spilled 2 GB to swap. With prefer_local_intents, HA only sends
+  questions to the LLM; actions stay local. Models kept in data/voice/ollama.
+- The phone: a Shortcut with the Home Assistant app's Assist action (Siri, or the Action button). Apple does the
+  speech-to-text there; the pipeline's agent does the rest. No HA token on the phone: the app signs in itself.
+- Two template entries once both made "Cabinet light" (apply matches by title; a rename made a second): the copy was
+  deleted and the original retitled. Rename a template's entry title along with its name.
+
 ## Calendars
 
 - The Hub (`calIds`) and the TV app take every `calendar.*` entity, so a new calendar in Home Assistant shows on both

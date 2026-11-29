@@ -1,0 +1,28 @@
+{
+  "_comment": "The voice assistant (Assist), all on the server: Whisper hears, Home Assistant's own intents understand (instant: lights, brightness, colours, scenes, 'is X on?', the weather), Piper answers in a British voice. apply.py adds the Wyoming services (docker-compose profile voice), creates or updates this pipeline and makes it preferred, so the phone's Assist and the Siri Shortcut use it. With the ai profile too, apply adds Ollama and the agent in `ai`, and the pipeline uses it for what the intents don't cover (prefer_local_intents); off for now, see docker-compose.yml.",
+  "name": "Home (local)",
+  "language": "en",
+  "conversation_engine": "conversation.home_assistant",
+  "conversation_language": "en",
+  "stt_engine": "stt.faster_whisper",
+  "stt_language": "en",
+  "tts_engine": "tts.piper",
+  "tts_language": "en_GB",
+  "tts_voice": "en_GB-jenny_dioco-medium",
+  "wake_word_entity": null,
+  "wake_word_id": null,
+  "prefer_local_intents": true,
+  "ai": {
+    "name": "Home AI",
+    "model": "qwen3:4b-instruct",
+    "llm_hass_api": [
+      "assist"
+    ],
+    "num_ctx": 4096,
+    "max_history": 6,
+    "keep_alive": 300,
+    "think": false,
+    "prompt": "You are the voice of Sid's room in London. Your replies are spoken aloud, so answer in one short, plain sentence, in British English. Use the tools to control the devices. Sid likes calm light: warm, soft and not too saturated, unless asked for something else. If you're not sure what's meant, ask briefly.",
+    "engine": "conversation.home_ai"
+  }
+}

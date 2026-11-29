@@ -80,3 +80,56 @@ services:
     ports:
       - "8096:8096"
     profiles: [media]
+
+  # The voice assistant (profile voice): speech to text and a voice for replies, both on this machine, for Home
+  # Assistant's Assist (homeassistant/voice_pipeline.json picks them). Only Home Assistant talks to them, on this
+  # machine's loopback: Home Assistant runs on the host's network on the server. Models download into data/voice/.
+  whisper:
+    image: rhasspy/wyoming-whisper:3.8.1
+    container_name: whisper
+    restart: unless-stopped
+    # small: a short command in a couple of seconds on the server's Ryzen (base was quicker but heard "desk lamp" as
+    # "Jess clamp"); the prompt primes it with the home's own words
+    command: >-
+      --model small-int8 --language en --beam-size 1 --data-dir /data
+      --initial-prompt "TV lamp, desk lamp, TV strip, cabinet light, lights, music sync, sleep, Netflix, Spotify."
+    volumes:
+      - ./data/voice/whisper:/data
+    ports:
+      - "127.0.0.1:10300:10300"
+    profiles: [voice]
+
+  piper:
+    image: rhasspy/wyoming-piper:2.5.2
+    container_name: piper
+    restart: unless-stopped
+    command: --voice en_GB-jenny_dioco-medium --data-dir /data
+    volumes:
+      - ./data/voice/piper:/data
+    ports:
+      - "127.0.0.1:10200:10200"
+    profiles: [voice]
+
+  # The voice assistant's AI (Ollama, profile ai: OFF). A small model for what Home Assistant's own commands don't
+  # cover ("make it cosy"), on the Ryzen's Vega graphics through Vulkan. Tried 2026-11-29 on the 8 GB server and
+  # switched off: Home Assistant's prompt (~4k tokens) took 18 s to read at best, qwen2.5:3b and qwen3:4b-instruct
+  # answered badly, and qwen3 pushed 2 GB into swap. Worth another go with more memory and a better small model.
+  ollama:
+    image: ollama/ollama:0.40.16
+    container_name: ollama
+    restart: unless-stopped
+    environment:
+      - OLLAMA_KEEP_ALIVE=5m
+      - OLLAMA_NUM_PARALLEL=1
+      - OLLAMA_MAX_LOADED_MODELS=1
+      - OLLAMA_VULKAN=1  # the Ryzen's Vega graphics through Vulkan (experimental in Ollama)
+      - OLLAMA_IGPU_ENABLE=1  # it's built into the processor, which Ollama skips unless told
+    devices:
+      - /dev/dri:/dev/dri
+    group_add:
+      - "${RENDER_GID:-0}"
+    volumes:
+      - ./data/voice/ollama:/root/.ollama
+    ports:
+      - "127.0.0.1:11434:11434"
+    profiles: [ai]
