@@ -140,6 +140,8 @@ find). Testing takes over the TV screen, so ask first.
 - Music sync: `input_boolean.music_sync`, `input_select.music_sync_mode`, `sensor.music_sync_now_playing`,
   `input_select.music_sync_colours` (default `Music key`: colours follow the music in every mode; `Album art` is
   opt-in, and only then do the Hub's and TV app's ambient glows take the album palette; otherwise they follow the lamps).
+- Liked Songs isn't a playlist to Spotify's API: sleep/spotify.py puts it first in sensor.spotify_playlists as
+  `spotify:user:<id>:collection` (plays as a context like the app; only /me needed).
 - Scripts: party/chill/movie/all_off, `music_command` (play/pause/skip), `welcome_home`, `sleep_mode` (lights only,
   never the TV: desk lamp off, then the TV lamps and strip step from a warm glow to dark over ~12 min; mode restart; every other
   scene starts with `script.turn_off script.sleep_mode` so it can't dim them later).
