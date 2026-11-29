@@ -167,9 +167,19 @@ def cover(images: list) -> str | None:
     return pick[0]["url"] if pick else None
 
 
+LIKED_COVER = "https://misc.scdn.co/liked-songs/liked-songs-300.png"  # Spotify's own heart cover
+
+
+def liked() -> dict | None:
+    """Liked Songs, which Spotify keeps apart from playlists (/me/playlists never lists it) but plays as the context
+    spotify:user:<id>:collection, like the app does. Only the account's id is needed: no extra permission."""
+    me = call("GET", "/me") or {}
+    return {"name": "Liked Songs", "uri": f"spotify:user:{me['id']}:collection", "image": LIKED_COVER} if me.get("id") else None
+
+
 def playlists() -> list[dict]:
-    """The user's playlists in their own order: name, URI and a cover."""
-    out, offset = [], 0
+    """Liked Songs first, then the user's playlists in their own order: name, URI and a cover."""
+    out, offset = [x for x in [liked()] if x], 0
     while True:
         page = call("GET", "/me/playlists", query={"limit": 50, "offset": offset}) or {}
         for p in page.get("items") or []:
