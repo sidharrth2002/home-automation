@@ -97,6 +97,32 @@ def ensure_icloud_calendar(token):
     print("calendar: iCloud connected")
 
 
+WYOMING = {"faster-whisper": 10300, "piper": 10200}  # docker-compose.yml's whisper and piper, on this machine
+
+
+async def apply_pipeline(ha, token):
+    """The local voice assistant, once the voice profile is on: Whisper and Piper through Wyoming, then the pipeline
+    in voice_pipeline.json, preferred, so the phone's Assist (and any satellite) uses it."""
+    if "voice" not in os.environ.get("COMPOSE_PROFILES", "").split(","):
+        return
+    have = {e["title"] for e in rest(token, "/api/config/config_entries/entry?domain=wyoming", method="GET")}
+    for title, port in WYOMING.items():
+        if title not in have:
+            flow = rest(token, "/api/config/config_entries/flow", {"handler": "wyoming"})
+            rest(token, f"/api/config/config_entries/flow/{flow['flow_id']}", {"host": "127.0.0.1", "port": port})
+            print(f"voice: {title} added")
+            await asyncio.sleep(3)  # its stt./tts. entity appears a moment later
+    spec = {k: v for k, v in json.loads((ROOT / "voice_pipeline.json").read_text()).items() if not k.startswith("_")}
+    pipelines = (await ha.call(type="assist_pipeline/pipeline/list"))["pipelines"]
+    mine = next((p for p in pipelines if p["name"] == spec["name"]), None)
+    if mine:
+        await ha.call(type="assist_pipeline/pipeline/update", pipeline_id=mine["id"], **spec)
+    else:
+        mine = await ha.call(type="assist_pipeline/pipeline/create", **spec)
+    await ha.call(type="assist_pipeline/pipeline/set_preferred", pipeline_id=mine["id"])
+    print(f"voice: pipeline \"{spec['name']}\" preferred")
+
+
 async def apply_voice(ha):
     """Names, aliases and exposure for Assist and the MCP server (what Claude can control)."""
     spec = json.loads((ROOT / "voice.json").read_text())
@@ -137,6 +163,7 @@ async def main():
 
     apply_widget_actions(token)
     await apply_voice(ha)
+    await apply_pipeline(ha, token)
 
     existing = {d["url_path"] for d in await ha.call(type="lovelace/dashboards/list")}
     if DASHBOARD not in existing:
