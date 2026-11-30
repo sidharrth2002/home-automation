@@ -305,6 +305,14 @@ find). Testing takes over the TV screen, so ask first.
 
 ## Gotchas
 
+- 2026-11-30: the server was unreachable from the Mac and iPhone (no ARP reply) while everything it started itself
+  worked. The router keeps devices on its 5 GHz radio from seeing each other (no setting for it) but bridges 5 GHz to
+  2.4 GHz, and the server's Realtek card had drifted to 5 GHz with power saving on. Its /etc/network/interfaces wlan0
+  stanza now has post-up lines: `iw dev wlan0 set power_save off` and wpa_cli `freq_list` = the 2.4 GHz channels
+  (then reassociate). The router binds the server's MAC to its address (MAC-IP Bind; needs a router restart).
+  A second way in that doesn't depend on the home Wi-Fi: SSH through the Cloudflare Tunnel (a route to
+  ssh://localhost:22 behind a Cloudflare Access policy for the user's email; on the Mac,
+  `ssh -o ProxyCommand="cloudflared access ssh --hostname %h" sid@<ssh hostname>`).
 - HA serves /local/ with a month's caching, the Hub's page included, so phones kept an old Hub after every deploy.
   frontend/hub/index.html is now a loader that never changes: it reads version.txt uncached (written by deploy_hub)
   and goes to hub.html?v=<version>; the home-screen app starts at index.html?app; the sidebar panel goes straight to
