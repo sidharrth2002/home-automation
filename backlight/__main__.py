@@ -21,7 +21,8 @@ import telemetry
 
 import websockets
 
-from music_sync.service import HA, load_env
+from common.env import load_env
+from common.ha import HA
 
 from . import PORT
 from .strip import FreshStart, Strip, frame_rgb, hs_to_rgb

@@ -69,6 +69,9 @@ request is a 400 ("not set-up for reverse proxies"). Its `pending` slot is not a
 
 ```
 home                  ./home up | down | restart | reload | status | logs <service>
+common/               shared by every service: env.py (.env, Home Assistant's address read when asked, never at import)
+                      and ha.py (the HA websocket client). Import these, not music_sync.service (that pulls in audio)
+logs/                 every service's output, <name>.log, and the supervisor's home.log (git-ignored)
 stack/                supervisor run by ./home: starts, restarts and stops the Mac-side services; publishes sensor.system_health
 music_sync/           audio capture -> beat/tempo analysis -> light show; Spotify now-playing and album palettes
 announce/             speaks `home_say` events with macOS `say`, on the Mac or cast to the TV
@@ -81,7 +84,7 @@ investments/          Hargreaves Lansdown client (hl.py, lockout-safe), FT price
 backlight/            the Bluetooth LED strip behind the cabinet (MELK/ELK-BLEDOM), as light.tv_backlight
 media/                qBittorrent + Jellyfin (compose profile media, LAN-only); `python -m media setup` configures both
 spotify_queue/        Spotify's Up next for the Hub: sensor.spotify_queue/_search; script.spotify_queue (add/skip/search)
-hostwatch/            the Hub's Server card (desktop only): this machine's logs (*.log, docker logs, journalctl) and vitals,
+hostwatch/            the Hub's Server card (desktop only): this machine's logs (logs/*.log, docker logs, journalctl) and vitals,
                       as `hostwatch` events, only while a Hub fires `hostwatch_watch` (every 15 s; {hello} = send the backlog)
 photos/               OneDrive photos via Microsoft Graph: picks a few good ones (faces, people, you) for the Hub
 widget/               iPhone Scriptable widget (home.js) + its feed, webhook actions and signed Shortcuts (__main__.py)

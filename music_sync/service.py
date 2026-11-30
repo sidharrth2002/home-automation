@@ -16,6 +16,8 @@ import time
 from pathlib import Path
 
 import telemetry
+from common.env import load_env
+from common.ha import HA
 from core import client as core
 
 import numpy as np
@@ -30,8 +32,6 @@ from .show import Show, daylight
 
 log = logging.getLogger("music_sync")
 
-HA_URL = os.environ.get("HA_URL", "ws://localhost:8123/api/websocket")
-HA_HTTP = os.environ.get("HA_HTTP", "http://localhost:8123")
 SWITCH = "input_boolean.music_sync"
 STRIP = "light.tv_backlight"  # the cabinet strip (the backlight service's template light)
 MODE = "input_select.music_sync_mode"
@@ -54,55 +54,6 @@ SILENCE_RMS = 0.005
 SILENCE_STOP_S = 30
 TV_FALLBACK_S = 3  # Mac silent this long while the TV is on -> listen to the room instead
 MAC_TAKEOVER_S = 1.5  # Mac sound sustained this long while on the mic -> back to Mac audio
-
-
-def load_env():
-    path = Path(__file__).resolve().parent.parent / ".env"
-    if path.exists():
-        for line in path.read_text().splitlines():
-            if "=" in line and not line.lstrip().startswith("#"):
-                k, v = line.split("=", 1)
-                os.environ.setdefault(k.strip(), v.strip().strip("'\""))
-
-
-class HA:
-    def __init__(self, ws, token):
-        self.ws, self.token, self._id, self._pending = ws, token, 0, {}
-
-    @classmethod
-    async def connect(cls, token):
-        ws = await websockets.connect(HA_URL, max_size=None)
-        await ws.recv()  # auth_required
-        await ws.send(json.dumps({"type": "auth", "access_token": token}))
-        if json.loads(await ws.recv())["type"] != "auth_ok":
-            raise RuntimeError("Home Assistant rejected the token")
-        return cls(ws, token)
-
-    async def call(self, **msg):
-        self._id += 1
-        fut = asyncio.get_running_loop().create_future()
-        self._pending[self._id] = fut
-        await self.ws.send(json.dumps({"id": self._id, **msg}))
-        return await asyncio.wait_for(fut, 10)
-
-    async def events(self):
-        """Dispatch results to pending calls and yield subscribed events."""
-        async for raw in self.ws:
-            m = json.loads(raw)
-            if m.get("type") == "result" and m["id"] in self._pending:
-                fut = self._pending.pop(m["id"])
-                if fut.done():
-                    continue  # the caller already timed out
-                if m.get("success"):
-                    fut.set_result(m.get("result"))
-                else:
-                    fut.set_exception(RuntimeError(m.get("error")))
-            elif m.get("type") == "event":
-                yield m["event"]
-
-    async def service(self, domain, service, entity_id, **data):
-        return await self.call(type="call_service", domain=domain, service=service,
-                               service_data=data, target={"entity_id": entity_id})
 
 
 class Controller:

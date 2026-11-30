@@ -21,8 +21,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import telemetry
+from common.env import load_env, ha_http
 
 ROOT = Path(__file__).resolve().parent.parent
+LOGS = ROOT / "logs"  # each service's output, <name>.log (git-ignored); ./home logs <name>
 PY = sys.executable
 GRACE_S = 10
 HEALTH_SENSOR = "sensor.system_health"  # the server's (or the only machine's); a Mac that only adds its own services
@@ -32,13 +34,6 @@ HEARTBEAT_S = 60
 log = logging.getLogger("home")
 
 
-def load_env():
-    path = ROOT / ".env"
-    if path.exists():
-        for line in path.read_text().splitlines():
-            if "=" in line and not line.lstrip().startswith("#"):
-                k, v = line.split("=", 1)
-                os.environ.setdefault(k.strip(), v.strip().strip("'\""))
 
 
 def services():
@@ -94,7 +89,8 @@ class Child:
         backoff = 1
         while not stopping.is_set():
             started = time.monotonic()
-            with open(ROOT / f"{self.name}.log", "ab") as out:
+            LOGS.mkdir(exist_ok=True)
+            with open(LOGS / f"{self.name}.log", "ab") as out:
                 self.proc = await asyncio.create_subprocess_exec(*self.argv, cwd=ROOT, stdout=out, stderr=out)
             self.state, self.started_at = "running", time.time()
             changed.set()
@@ -187,7 +183,7 @@ def post(state, attrs):
     sensor = HEALTH_SENSOR_MAC if os.environ.get("HOME_ONLY") else HEALTH_SENSOR
     if sensor == HEALTH_SENSOR_MAC:
         attrs = {**attrs, "friendly_name": "System health (Mac)"}
-    req = urllib.request.Request(f"{os.environ.get('HA_HTTP', 'http://localhost:8123')}/api/states/{sensor}",
+    req = urllib.request.Request(f"{ha_http()}/api/states/{sensor}",
                                  method="POST", data=json.dumps({"state": state, "attributes": attrs}).encode(),
                                  headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
     try:

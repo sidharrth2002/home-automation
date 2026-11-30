@@ -17,7 +17,7 @@ from pathlib import Path
 
 import telemetry
 
-from music_sync.service import load_env
+from common.env import load_env
 
 log = logging.getLogger("home_button")
 ROOT = Path(__file__).resolve().parent.parent

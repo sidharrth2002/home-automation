@@ -299,7 +299,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 
 def serve():
-    from music_sync.service import load_env
+    from common.env import load_env
     load_env()
     bind, port = os.environ.get("MCP_BIND", "127.0.0.1"), int(os.environ.get("MCP_PORT", "8792"))
     server = http.server.ThreadingHTTPServer((bind, port), Handler)

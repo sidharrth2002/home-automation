@@ -23,7 +23,7 @@ flowchart LR
 - **What's measured:** `home.service.up` and `home.service.restarts` (supervisor), `home.tasks{status}`,
   `home.core.db_size`, `home.publish.age` (core), `home.tasks.finished` and `home.task.duration` (worker), and
   FastAPI's request metrics.
-- **The per-service `*.log` files stay**, so nothing depends on the container being up.
+- **The per-service `logs/*.log` files stay**, so nothing depends on the container being up.
 - **Moving to a hosted backend** (Grafana Cloud, Honeycomb, anything that takes OTLP) is configuration: set
   `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_HEADERS` in `.env`, and `./home reload`.
 - **Privacy:** logs leave each process now, so they must never contain amounts, tokens or personal text. Everything

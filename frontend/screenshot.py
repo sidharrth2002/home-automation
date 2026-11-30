@@ -15,13 +15,13 @@ The HA token from .env is only put in the temporary profile's localStorage, whic
 import asyncio, base64, json, os, shutil, subprocess, sys, tempfile, time, urllib.request
 import websockets
 sys.path.insert(0, os.getcwd())
-from music_sync.service import load_env
+from common.env import load_env, ha_http
 
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
 async def main(prefix, click=None):
     load_env()
-    base = os.environ.get("HA_HTTP", "http://localhost:8123").rstrip("/")  # the server's, once the Mac points there
+    base = ha_http().rstrip("/")  # the server's, once the Mac points there
     profile = tempfile.mkdtemp(dir=os.path.dirname(prefix))
     proc = subprocess.Popen([CHROME, "--headless=new", f"--user-data-dir={profile}", "--remote-debugging-port=9333",
                              "--hide-scrollbars", "--force-device-scale-factor=1", "about:blank"],

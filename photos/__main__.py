@@ -52,6 +52,7 @@ from core import client as core
 from . import guest
 from .faces import Faces
 from .graph import Graph
+from common.env import load_env, ha_http
 
 register_heif_opener()  # iPhone originals are HEIC
 log = logging.getLogger("photos")
@@ -67,7 +68,6 @@ SOURCE = "onedrive"  # the core's media source
 ANALYSER = "faces"   # the core's name for what faces.py finds
 CORE_FIELDS = {"name": "name", "folder": "folder", "taken": "taken_at", "make": "camera", "focal": "focal_mm",
                "w": "width", "h": "height", "size": "bytes"}  # this module's record -> the core's media columns
-HA_HTTP = os.environ.get("HA_HTTP", "http://localhost:8123")
 EXTENSIONS = (".jpg", ".jpeg", ".heic", ".png")
 PHOTOS_PER_SET = 40
 TV_COVER = (2080, 1170)  # the TV's copy: covers 1920x1080 through the slow zoom (the TV can't decode 24 MP smoothly)
@@ -85,13 +85,6 @@ CHECK_S = 2  # how often to check the frame shows the right set (guest mode, or 
 FRAME_LOCK = threading.Lock()  # the sync thread and a refresh both post the set
 
 
-def load_env():
-    path = ROOT / ".env"
-    if path.exists():
-        for line in path.read_text().splitlines():
-            if "=" in line and not line.lstrip().startswith("#"):
-                k, v = line.split("=", 1)
-                os.environ.setdefault(k.strip(), v.strip().strip("'\""))
 
 
 def folder_names() -> list[str]:
@@ -335,7 +328,7 @@ def post(entries: list[dict], guest: bool):
 
 def _state(entity_id: str) -> dict | None:
     """An entity's state from Home Assistant; None if it doesn't exist. Raises OSError if HA isn't reachable."""
-    req = urllib.request.Request(f"{HA_HTTP}/api/states/{entity_id}", headers={"Authorization": f"Bearer {os.environ['TOKEN']}"})
+    req = urllib.request.Request(f"{ha_http()}/api/states/{entity_id}", headers={"Authorization": f"Bearer {os.environ['TOKEN']}"})
     try:
         with urllib.request.urlopen(req, timeout=10) as r:
             return json.load(r)

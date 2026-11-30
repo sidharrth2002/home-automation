@@ -1,6 +1,6 @@
 """The Hub's Server tab: this machine's live logs and vitals, sent only while someone is looking.
 
-It follows the home's service logs (the *.log files ./home writes), the Docker containers (Home Assistant and the
+It follows the home's service logs (logs/*.log, which ./home writes), the Docker containers (Home Assistant and the
 rest) and, on Linux, the system journal, into one rolling buffer; and it reads the vitals: processor, temperature,
 memory, disk, Wi-Fi signal, uptime. Nothing leaves the machine until a Hub asks: an open Server tab fires
 `hostwatch_watch` every WATCH_EVERY_S ({hello: true} the first time, which gets the recent backlog), and for
@@ -26,7 +26,8 @@ from pathlib import Path
 import websockets
 
 import telemetry
-from music_sync.service import HA, load_env
+from common.env import load_env
+from common.ha import HA
 
 log = logging.getLogger("hostwatch")
 ROOT = Path(__file__).resolve().parent.parent
@@ -119,7 +120,7 @@ async def follow_files(feed: Feed):
     pos: dict[Path, int] = {}
     first = True
     while True:
-        files = [p for p in ROOT.glob("*.log") if p.name not in SKIP_FILES]
+        files = [p for p in (ROOT / "logs").glob("*.log") if p.name not in SKIP_FILES]
         seed = []
         for p in files:
             try:

@@ -19,7 +19,7 @@ from pathlib import Path
 
 import telemetry
 
-from music_sync.service import load_env
+from common.env import load_env, ha_http
 
 from . import finance, tasks
 from .db import DB, NotFound
@@ -41,7 +41,7 @@ def migrate_legacy(db: DB):
     if db.q1("SELECT 1 FROM fin_sources WHERE id='hl'"):
         return
     try:  # until the next refresh, the last HL snapshot lives only in Home Assistant
-        req = urllib.request.Request(f"{os.environ.get('HA_HTTP', 'http://localhost:8123')}/api/states/"
+        req = urllib.request.Request(f"{ha_http()}/api/states/"
                                      "sensor.investments", headers={"Authorization": f"Bearer {os.environ['TOKEN']}"})
         attrs = json.loads(urllib.request.urlopen(req, timeout=10).read())["attributes"]
     except Exception as e:

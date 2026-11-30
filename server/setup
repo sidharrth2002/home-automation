@@ -129,6 +129,7 @@ if [[ ! -f $UNIT ]] || [[ $(cat "$UNIT") != "$want" ]]; then
     echo "  the home-stack service waits until the data is here (server/move-from-mac), so a reboot meanwhile starts nothing"
   else
     say "installing the home-stack service"
+    mkdir -p "$DIR/logs"  # systemd appends the supervisor's output there
     echo "$want" | sudo tee "$UNIT" >/dev/null
     sudo systemctl daemon-reload
     sudo systemctl enable home-stack docker >/dev/null

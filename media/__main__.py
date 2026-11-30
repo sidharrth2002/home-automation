@@ -29,7 +29,7 @@ import urllib.request
 from http.cookiejar import CookieJar
 from pathlib import Path
 
-from music_sync.service import load_env
+from common.env import load_env
 
 ROOT = Path(__file__).resolve().parent.parent
 SECRETS = ROOT / "data" / "secrets"
