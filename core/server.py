@@ -6,11 +6,12 @@ to its scopes ("doc/<collection>/<key>", "portfolio/<source>", "price/<instrumen
 "If-Match: <version>" and fail with 409 if the document has moved on.
 """
 import logging
+from pathlib import Path
 from datetime import date
 from typing import Any
 
 from fastapi import Body, Depends, FastAPI, Header, HTTPException, Query, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
@@ -113,7 +114,11 @@ class Shown(BaseModel):
     ids: list[str] = Field(max_length=500)
 
 
-def create_app(db: DB, admin_token: str, health=lambda: {}, on_live=lambda entity: None) -> FastAPI:
+WORKSPACES = Path(__file__).resolve().parent.parent / "data" / "tasks"  # the worker's (core/worker.py)
+
+
+def create_app(db: DB, admin_token: str, health=lambda: {}, on_live=lambda entity: None,
+               workspaces: Path = WORKSPACES) -> FastAPI:
     app = FastAPI(title="Home core", version="1", description=__doc__)
     bearer = HTTPBearer(auto_error=False)
 
@@ -262,6 +267,26 @@ def create_app(db: DB, admin_token: str, health=lambda: {}, on_live=lambda entit
     @app.get("/v1/tasks/{task_id}", tags=["tasks"], summary="A task with its latest events")
     def get_task(task_id: int, events: int = Query(100, ge=0, le=500), p: Principal = Depends(who)):
         return tasks.get(db, task_id, events)
+
+    # what an agent task wrote (result.md and any files), so a job sent from another machine can be fetched back;
+    # only inside that task's own workspace (data/tasks/<id>/, where the worker runs it: the same machine as the core)
+    def workspace(task_id: int) -> Path:
+        tasks.get(db, task_id)  # 404 for an unknown task
+        return (workspaces / str(task_id)).resolve()
+
+    @app.get("/v1/tasks/{task_id}/files", tags=["tasks"], summary="The files an agent task wrote")
+    def task_files(task_id: int, p: Principal = Depends(who)):
+        work = workspace(task_id)
+        files = sorted(str(f.relative_to(work)) for f in work.rglob("*") if f.is_file()) if work.is_dir() else []
+        return {"items": [{"path": f, "bytes": (work / f).stat().st_size} for f in files]}
+
+    @app.get("/v1/tasks/{task_id}/files/{path:path}", tags=["tasks"], summary="One file an agent task wrote")
+    def task_file(task_id: int, path: str, p: Principal = Depends(who)):
+        work = workspace(task_id)
+        f = (work / path).resolve()
+        if not f.is_relative_to(work) or not f.is_file():
+            raise HTTPException(404, "no such file in this task's workspace")
+        return FileResponse(f)
 
     @app.post("/v1/tasks/{task_id}/cancel", tags=["tasks"])
     def cancel_task(task_id: int, p: Principal = Depends(who)):
