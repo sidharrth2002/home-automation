@@ -25,3 +25,6 @@ tv-app/app/src/test/snapshots/
 esphome/.venv/
 esphome/.esphome/
 esphome/secrets.yaml
+# ESPHome writes its own .gitignore (the rules are here), and throwaway test firmware is never committed
+esphome/.gitignore
+esphome/probe*.yaml
