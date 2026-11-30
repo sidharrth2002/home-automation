@@ -1,7 +1,7 @@
 {
   "id": "bedside_sleep",
   "alias": "Bedside: Sleep button",
-  "description": "The bedside box's Sleep button (esphome/bedside.yaml: the board's FLASH button, or one wired from D3 to GND) runs the Sleep scene: lights only, a warm glow stepping down to dark.",
+  "description": "The bedside box's Sleep button (esphome/bedside.yaml: a push button from GPIO14, the R1's \"D13/SCK/D5\", to GND) runs the Sleep scene: lights only, a warm glow stepping down to dark.",
   "mode": "single",
   "triggers": [
     {

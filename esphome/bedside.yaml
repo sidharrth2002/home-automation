@@ -13,7 +13,8 @@
 # What it does lives in Home Assistant (homeassistant/automations/bedside_*.json), so the board only reports
 # presses and shows state:
 #   the dial (a potentiometer: outer legs to 3.3V and GND, middle leg to A0)   the room's lamps' brightness
-#   GPIO0                      Sleep: a push button from GPIO0 to GND (none wired yet; the R1 has no FLASH button)
+#   button on GPIO14 (the R1's "D13/SCK/D5")   Sleep: the Sleep lights      (other leg to GND)
+#   button on GPIO12 (the R1's "D12/MISO/D6")  All off                      (other leg to GND)
 #   blue LED on the module     glows faintly while a sleep timer runs (GPIO2)
 # Still to come: an infrared receiver (VS1838B) for the kit's remote.
 
@@ -45,13 +46,24 @@ binary_sensor:
     name: "Sleep button"
     id: sleep_button
     pin:
-      number: GPIO0
+      number: GPIO14
       inverted: true
       mode:
         input: true
         pullup: true
     filters:
       - delayed_on: 30ms  # debounce
+  - platform: gpio
+    name: "All off button"
+    id: all_off_button
+    pin:
+      number: GPIO12
+      inverted: true
+      mode:
+        input: true
+        pullup: true
+    filters:
+      - delayed_on: 30ms
   # the sleep timer's state, from Home Assistant: drives the LED
   - platform: homeassistant
     id: sleep_timer
