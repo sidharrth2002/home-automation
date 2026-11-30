@@ -197,7 +197,10 @@ def run_due(db: DB) -> int:
 def summary(db: DB, limit: int = 8) -> dict:
     """What the Hub shows: counts and the latest few tasks (no inputs or results, which may be long or private)."""
     counts = {r[0]: r[1] for r in db.q("SELECT status, COUNT(*) FROM tasks GROUP BY status")}
+    # Scheduled runs are left out (the hourly revalue would fill the list) unless running or failed; but the latest
+    # run of each of the user's own scheduled jobs (kind `run`, e.g. a stock check) stays, so they can see it ran.
     recent = db.q("SELECT id, kind, title, status, progress, message, created_by, created_at, started_at, finished_at "
                   "FROM tasks WHERE created_by NOT LIKE 'schedule:%' OR status IN ('running', 'failed') "
+                  "OR id IN (SELECT MAX(id) FROM tasks WHERE kind = 'run' AND created_by LIKE 'schedule:%' GROUP BY created_by) "
                   "ORDER BY id DESC LIMIT ?", (limit,))
     return {"counts": counts, "recent": [dict(r) for r in recent]}
