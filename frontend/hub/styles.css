@@ -960,4 +960,4 @@ dialog.event.job-dlg[open] { display: flex; }
 .job-dlg .job-bad i { background: #ff6b7d; box-shadow: 0 0 10px rgba(255,107,125,.8); }
 .job-log { height: min(50vh, 460px); flex: none; }
 .job-log .ll { grid-template-columns: 62px minmax(0, 1fr); }
-@media (max-width: 720px) { .job-log { height: 52vh; } .job-log .ll { grid-template-columns: 50px minmax(0, 1fr); padding: 2px 12px; } }
+@media (max-width: 720px) { .job-log { height: 52vh; } .job-log .ll { grid-template-columns: 64px minmax(0, 1fr); gap: 8px; padding: 2px 12px; } }

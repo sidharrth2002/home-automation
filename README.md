@@ -94,7 +94,8 @@ and without a cloud service, and answers in a British voice; the same speech rec
 so *"turn the TV lamps blue"* or *"lights out"* just works. Another set of tools gives it the home state itself, so
 a Claude session looking after my finances can update the portfolio the Hub shows, and any Claude Code session can
 hand the mini PC a job (a scraper, a long script), once or every so often: it runs in a sandbox there, the results
-come back when it's done, and it can ping my phone when it finds something (a PS5 back in stock, say).
+come back when it's done, and it can ping my phone when it finds something (a PS5 back in stock, say). Tapping a job in the Hub's health
+card shows its log, live while it runs, on the phone or the desktop.
 
 ## Everything it does
 
