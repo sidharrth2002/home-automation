@@ -500,6 +500,11 @@ find). Testing takes over the TV screen, so ask first.
   and `agent` tasks are only offered by a worker that has Claude Code. Output in output.log; GET
   /v1/tasks/<id>/files[/path] serves the folder (confined to it; tests/test_core.py tries to escape).
 - Containers can reach the LAN (the core and HA need their tokens); keep that in mind before widening anything.
+- Notifications: a job prints `NOTIFY: msg` or `NOTIFY[key]: msg`; the worker (notify_phone) fires HA's
+  `home_notify` {title, message, tag} with its own TOKEN (the job has none), and homeassistant/automations/
+  home_notify.json sends it to the iPhone (passive 22:00-08:00). Keyed ones are recorded in state/jobs/notified and
+  not resent for 12 h unless the message changes; 3 per run at most. Repeating jobs are core schedules of kind `run`
+  (`job ... --every 30m --name x`, `schedules`, `unschedule x`).
 
 ## Alerts to the phone (homeassistant/automations/home_alerts.json)
 

@@ -429,6 +429,18 @@ def test_jobs(tmp: Path):
             pass
     assert jobs.timeout_s({"timeout_min": 999}) == 180 * 60
 
+    # a job's NOTIFY lines: keyed ones stay quiet for a while unless the news changes
+    assert jobs.notification("NOTIFY: PS5 in stock") == (None, "PS5 in stock")
+    assert jobs.notification("NOTIFY[ps5]: in stock at Argos\n") == ("ps5", "in stock at Argos")
+    assert jobs.notification("notify: lower case is just output") is None and jobs.notification("NOTIFY:   ") is None
+    assert jobs.notification("print NOTIFY: not at the start") is None
+    sent = {"PS5 stock/ps5": {"message": "in stock at Argos", "at": 1000.0}}
+    assert jobs.should_send(sent, "PS5 stock", None, "anything", 1001) is True, "no key: always"
+    assert jobs.should_send(sent, "PS5 stock", "ps5", "in stock at Argos", 1000 + 3600) is False, "same news, an hour on"
+    assert jobs.should_send(sent, "PS5 stock", "ps5", "in stock at Argos", 1000 + jobs.NOTIFY_QUIET_S) is True
+    assert jobs.should_send(sent, "PS5 stock", "ps5", "in stock at Currys", 1001) is True, "new news goes at once"
+    assert jobs.should_send(sent, "Other job", "ps5", "in stock at Argos", 1001) is True, "keys are per job"
+
     db = DB(tmp / "jobs.db")
     api = TestClient(create_app(db, ADMIN, workspaces=tmp / "tasks"))
     admin = {"Authorization": f"Bearer {ADMIN}"}
