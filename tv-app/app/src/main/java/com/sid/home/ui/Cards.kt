@@ -137,7 +137,7 @@ fun ScenesRow(ctx: Ctx) {
     val dark = Ids.lights.none { ctx.on(it.first) }
     val sleeping = ctx.on(Ids.SLEEP)
     val scenes = listOf(
-        Scene("welcome_home", "Welcome home", "Lights, TV, hello", HubIcons.reactor, listOf(Color(0xFF00E5FF), Color(0xFF0077FF), Color(0xFF001B4D)), Color(0xFF00D4FF), false),
+        Scene("welcome_home", "Welcome", "Lights, TV, hello", HubIcons.reactor, listOf(Color(0xFF00E5FF), Color(0xFF0077FF), Color(0xFF001B4D)), Color(0xFF00D4FF), false),
         Scene("party_mode", "Party", "Beat-locked colour", HubIcons.party, listOf(Color(0xFFFF3CAC), Color(0xFF784BA0), Color(0xFF2B86C5)), Color(0xFFFF3CAC), sync && mode == "party"),
         Scene("chill_mode", "Chill", "Gentle music glow", HubIcons.chill, listOf(Color(0xFF2AF598), Color(0xFF009EFD)), Color(0xFF2AF598), sync && mode == "calm"),
         Scene("movie_mode", "Movie", "Subtle TV glow", HubIcons.film, listOf(Color(0xFFF6D365), Color(0xFFFDA085)), Color(0xFFFDA085), sync && mode == "tv"),
@@ -342,7 +342,9 @@ fun AppsRow(ctx: Ctx, modifier: Modifier = Modifier, first: androidx.compose.ui.
     val context = LocalContext.current
     // the sleep timer's way in from Home (its strip is on the Music page); the time left while one runs
     val sleepLabel = if (sleeping(ctx)) rememberSleepLeft(ctx.s["sensor.sleep_timer"]?.str("ends_at")) else "Sleep"
-    Row(modifier.fillMaxWidth().oneStepAtATime(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    // five app tiles and five small buttons share one row: the tiles a little smaller than a banner's full size and
+    // the buttons' labels a word each, so all ten fit on the TV (they were clipped to "All ap", "Settin")
+    Row(modifier.fillMaxWidth().oneStepAtATime(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         val apps = remember { TV_APPS.filter { !it.onlyIfInstalled || installed(context, it.pkg) } }
         for ((i, app) in apps.withIndex()) {
             val banner = rememberBanner(app.pkg)
@@ -354,10 +356,10 @@ fun AppsRow(ctx: Ctx, modifier: Modifier = Modifier, first: androidx.compose.ui.
             }
             Pressable(onClick = { if (!launch(context, app.pkg)) ctx.toast("${app.name} isn't installed") },
                 // a TV banner's own 16:9, so none is cropped
-                modifier = Modifier.width(117.dp).then(if (i == 0 && first != null) Modifier.focusRequester(first) else Modifier)
+                modifier = Modifier.width(104.dp).then(if (i == 0 && first != null) Modifier.focusRequester(first) else Modifier)
                     .onFocusChanged { focused = it.isFocused },
                 shape = RoundedCornerShape(14.dp), glow = app.brand, scale = 1.03f) {
-                Box(Modifier.fillMaxWidth().height(66.dp).graphicsLayer { alpha = .5f + .5f * dim }
+                Box(Modifier.fillMaxWidth().height(58.dp).graphicsLayer { alpha = .5f + .5f * dim }
                     .background(Brush.linearGradient(listOf(app.brand, app.brand.copy(alpha = .55f)))), contentAlignment = Alignment.Center) {
                     if (banner != null) androidx.compose.foundation.Image(banner, app.name, contentScale = ContentScale.Crop, colorFilter = grey, modifier = Modifier.fillMaxSize())
                     else Text(app.name, style = Hub.text(13.sp, Color.White, 700))
@@ -367,14 +369,14 @@ fun AppsRow(ctx: Ctx, modifier: Modifier = Modifier, first: androidx.compose.ui.
         // the rest: Google TV's own home (every other app), and the TV's settings
         for ((label, icon, open) in listOf<Triple<String, androidx.compose.ui.graphics.vector.ImageVector, () -> Boolean>>(
             Triple(sleepLabel, HubIcons.moon) { onSleep(); true },
-            Triple("All apps", HubIcons.tv) { onAllApps(); true },
-            Triple("Screensaver", HubIcons.eye) { onScreensaver(); true },
-            Triple("Google TV", HubIcons.home) { com.sid.home.HomeRedirect.chooseGoogleTv(context); launch(context, com.sid.home.HomeRedirect.GOOGLE_TV) },
+            Triple("Apps", HubIcons.tv) { onAllApps(); true },
+            Triple("Ambient", HubIcons.eye) { onScreensaver(); true },
+            Triple("Google", HubIcons.home) { com.sid.home.HomeRedirect.chooseGoogleTv(context); launch(context, com.sid.home.HomeRedirect.GOOGLE_TV) },
             Triple("Settings", HubIcons.reactor) { com.sid.home.HomeRedirect.openSettings(context) },
         )) {
             Pressable(onClick = { open() }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp), color = Hub.glass, scale = 1.03f) {
-                Column(Modifier.fillMaxWidth().height(66.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    HubIcon(icon, Hub.ink2, 18.dp); Spacer(Modifier.height(6.dp))
+                Column(Modifier.fillMaxWidth().height(58.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    HubIcon(icon, Hub.ink2, 17.dp); Spacer(Modifier.height(5.dp))
                     Text(label, style = Hub.text(11.sp, Hub.ink2, 500), maxLines = 1, softWrap = false)
                 }
             }
