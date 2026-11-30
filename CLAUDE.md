@@ -57,6 +57,10 @@ request is a 400 ("not set-up for reverse proxies"). Its `pending` slot is not a
   automatic login RETRY_AFTER_S (30 min) later (`hl.take_retry`, which uses the allowance up before going). If that
   fails too it stays halted for the user; HL rejecting the details never retries; the allowance comes back only
   after a refresh succeeds (`hl.recovered`). The code does this, not you: the rules above still bind you.
+  HL ends idle sessions, so hourly refreshes (and every restart) each logged in, and the cap halted it
+  (2026-11-28, 9 logins by 11:34). Now `watch` loads the portfolio page every KEEPALIVE_S (10 min) between refreshes
+  (`logged_in()`, never a login; a session that has gone waits for the next refresh), and a restart waits for the
+  next scheduled refresh (`first_hl_due`, data/investments/last_hl_refresh). The cap stays at 8.
   That page was HL's Queue-it waiting room (queue.hl.co.uk): `_get` follows its one JavaScript redirect like a
   browser, which lands back on the real page with a queueittoken unless there's a real queue.
 - **Things here are physical.** Lights, the TV and speech happen in the user's room. Test with harmless paths first

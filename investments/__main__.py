@@ -43,6 +43,11 @@ T212_KEYCHAIN = "home-automation.trading212"
 T212_SENSOR = "sensor.trading212"
 LOGINS = DATA / "auto_logins.json"
 MAX_AUTO_LOGINS = 8
+# HL ends an idle session, so with an hourly refresh every refresh used to log in again (9 by 11:34 on
+# 2026-11-28, and the cap halted it). Between refreshes the session is kept in use with a plain page load (never a
+# login); and the last refresh is remembered, so a restart doesn't refresh (and log in) straight away.
+KEEPALIVE_S = 600
+LAST_HL = DATA / "last_hl_refresh"  # epoch seconds of the last good refresh
 SECRETS = ROOT / "data" / "secrets" / "keyring.json"
 
 
@@ -294,6 +299,16 @@ def refresh(hl: HL, *, manual=False):
     publish(accounts)
     publish_prices(accounts, Prices())
     recovered()
+    LAST_HL.write_text(str(time.time()))
+
+
+def first_hl_due(now: float) -> float:
+    """When the first refresh after a (re)start is due: the next one on the schedule, not straight away."""
+    try:
+        last = float(LAST_HL.read_text())
+    except (OSError, ValueError):
+        return 0.0
+    return max(now, last + next_delay()) if now - last < next_delay() else 0.0
 
 
 def next_delay():
@@ -317,10 +332,22 @@ def core_ready() -> bool:
 def watch():
     """Two independent sources on their own timers: a problem with one never delays or unblocks the other."""
     hl = HL()
-    due = {"hl": 0.0, "t212": 0.0}
+    due = {"hl": first_hl_due(time.time()), "t212": 0.0}
     paused = {}  # source -> halt reason already published, so a halt is announced once, not every tick
+    keep = {"due": time.time() + KEEPALIVE_S, "alive": True}
     while True:
         now = time.time()
+        # between refreshes: load the portfolio page with the session we have, so HL doesn't let it go idle. A plain
+        # page load, never a login; a session that has gone anyway waits for the next refresh.
+        if configured() and not halted_reason() and now >= keep["due"] and now < due["hl"] - 60:
+            keep["due"] = now + KEEPALIVE_S
+            try:
+                alive = hl.logged_in()
+            except Exception:
+                alive = keep["alive"]
+            if alive != keep["alive"]:
+                log.info("HL session %s", "kept alive" if alive else "ended; logging in at the next refresh")
+            keep["alive"] = alive
         if (configured() and now >= due["hl"]) or (t212_configured() and now >= due["t212"]):
             if not core_ready():  # nothing to publish to yet: look again shortly, without touching HL
                 due = {k: max(v, now + 30) for k, v in due.items()}
