@@ -159,6 +159,22 @@ def run():
         with mock.patch.object(hl.time, "time", return_value=later):
             assert hl.take_retry()
         hl.recovered()
+    # a restart doesn't refresh (and maybe log in) straight away: it waits for the next one on the schedule
+    import investments.__main__ as inv
+    saved = inv.LAST_HL
+    with tempfile.TemporaryDirectory() as d:
+        inv.LAST_HL = Path(d) / "last"
+        assert inv.first_hl_due(10_000) == 0.0, "never refreshed: now"
+        inv.LAST_HL.write_text("9000")
+        assert inv.first_hl_due(10_000) == 9000 + inv.next_delay(), "refreshed recently: the next one on the schedule"
+        inv.LAST_HL.write_text(str(10_000 - inv.next_delay() - 5))
+        assert inv.first_hl_due(10_000) == 0.0, "overdue: now"
+    inv.LAST_HL = saved
+    # the keep-alive between refreshes only ever loads a page: it never logs in
+    import inspect
+    src = inspect.getsource(inv.watch)
+    keep = src[src.index("between refreshes"):src.index("if (configured() and now >= due")]
+    assert "logged_in()" in keep and "login(" not in keep.replace("logged_in(", "") and "refresh(" not in keep
     print("investments login safety OK")
 
 
