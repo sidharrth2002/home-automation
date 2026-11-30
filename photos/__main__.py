@@ -13,7 +13,7 @@ How it picks without downloading the library:
    marks the front camera: a selfie, which is kept only if there are other people in it.
 3. Look, a batch at a time (ANALYSE_PER_RUN): fetch the ~800px thumbnail (~150 KB) and find faces on this machine
    (photos/faces.py). "With people" means two or more faces big enough to be the subject; ones with you in rank
-   highest. This is a background task (`photos-look`, hourly, run by the core's task worker), and results are kept
+   highest. This is a background task (`photos-look`, daily, run by the core's task worker), and results are kept
    in the core, so the whole library gets looked at once, over a few days.
 4. Pick about PHOTOS_PER_SET: people first, you highest, at most two from any one day, a share from this month in
    past years.
@@ -72,12 +72,15 @@ EXTENSIONS = (".jpg", ".jpeg", ".heic", ".png")
 PHOTOS_PER_SET = 40
 TV_COVER = (2080, 1170)  # the TV's copy: covers 1920x1080 through the slow zoom (the TV can't decode 24 MP smoothly)
 FETCHERS = 6  # downloads at once; Graph is happy with a handful
-ANALYSE_PER_RUN = 150  # thumbnails looked at per hourly task (~150 KB each)
+ANALYSE_PER_RUN = 500  # thumbnails looked at per daily task (~150 KB each)
 SAME_MONTH_SHARE = 0.4
 MAX_PER_DAY = 2
 FRONT_CAMERA_MM = 3.5  # phone front cameras are ~2-3 mm; main cameras ~4-7 mm (selfies are fine, but not alone)
 MIN_SIDE = 1200
-REFRESH_S = 4 * 3600
+# OneDrive is asked once a day: the changes listing and a new set at REFRESH_HOUR, remembered across restarts (a
+# restart doesn't pull again); looking at new photos is the daily photos-look task. Graph throttles apps that ask a lot.
+REFRESH_HOUR = 5
+LAST_REFRESH = DATA / "last_refresh"  # the date of the last pull
 CHECK_S = 2  # how often to check the frame shows the right set (guest mode, or HA forgot it on restart)
 FRAME_LOCK = threading.Lock()  # the sync thread and a refresh both post the set
 
@@ -439,6 +442,16 @@ def refresh(graph: Graph):
     log.info("index: %d changed; %d looked at; showing %d", changed, len(index["items"]), shown)
 
 
+def refresh_due(now: datetime | None = None) -> bool:
+    """Once a day: never pulled, or not yet today and it's past REFRESH_HOUR."""
+    now = now or datetime.now()
+    try:
+        last = date.fromisoformat(LAST_REFRESH.read_text().strip())
+    except (OSError, ValueError):
+        return True
+    return last < now.date() and now.hour >= REFRESH_HOUR
+
+
 def status():
     index = load_index()
     items = index["items"].values()
@@ -476,11 +489,14 @@ def main():
         core.ready(wait_s=120)  # started alongside the core
         threading.Thread(target=keep_in_sync, daemon=True, name="frame-sync").start()
         while True:
-            try:
-                refresh(graph)
-            except Exception:
-                log.exception("photo refresh failed")
-            time.sleep(REFRESH_S)
+            if refresh_due():
+                try:
+                    refresh(graph)
+                except Exception:
+                    log.exception("photo refresh failed")  # tried again tomorrow, not in a loop
+                DATA.mkdir(parents=True, exist_ok=True)
+                LAST_REFRESH.write_text(date.today().isoformat())
+            time.sleep(600)
     else:
         raise SystemExit(__doc__)
 

@@ -443,7 +443,7 @@ register and it'll run the same on a Raspberry Pi.
 ```sh
 rclone config                                   # add a OneDrive remote called "onedrive"
 .venv/bin/python -m photos learn-me <photo>     # a photo of you, to recognise you
-.venv/bin/python -m photos once                 # or let ./home run it every four hours
+.venv/bin/python -m photos once                 # or let ./home run it, once a day at 05:00
 ```
 
 </details>

@@ -110,7 +110,7 @@ node tests/widget_smoke.js                    # widget script against a strict S
 HARNESS_FEED=<feed.json> WIDGET_JS=data/widget/Home.js node tests/widget_smoke.js   # which taps a fresh draw gets
 .venv/bin/python -m widget install --copy     # widget script with the private addresses filled in, to the clipboard
 .venv/bin/python -m widget shortcuts          # signed Shortcuts for the lamps (into data/widget/shortcuts/)
-.venv/bin/python -m photos status | once | look | learn-me <photo>   # the photo frame (service every 4h; look = one batch)
+.venv/bin/python -m photos status | once | look | learn-me <photo>   # the photo frame (OneDrive once a day; look = one batch)
 tv-app/deploy                                 # build the TV app (release) and install it over adb (TV_HOST in .env)
 .venv/bin/python frontend/screenshot.py <out> [selector]   # headless screenshots; HUB_REDACT=1 blurs calendar
 ```
@@ -400,9 +400,10 @@ find). Testing takes over the TV screen, so ask first.
   agent tasks always get `--disallowedTools` AGENT_DENY (rclone, rm, writes under CloudStorage, reading rclone.conf).
   Never re-authorise rclone with wider scopes, and never point a task with a shell at the sync folder.
 - Photos: OneDrive sign-in is the rclone remote `onedrive` (read-only scopes; `rclone config reconnect onedrive:` if it
-  lapses), so no Azure app is needed and it runs on a Pi. Only metadata is listed (Graph delta every 4h; the
+  lapses), so no Azure app is needed and it runs on a Pi. Only metadata is listed (Graph delta once a day, at
+  REFRESH_HOUR 05:00, data/photos/last_refresh so a restart doesn't pull again: the user asked to go easy on the API; the
   index lives in core's `media` tables, /v1/media/onedrive, not a JSON file). Judging uses ~800px thumbnails: the
-  worker's `photos-look` task, hourly, 150 a run, results saved every 25 as analyser `faces`. Showing uses the originals
+  worker's `photos-look` task, daily, 500 a run (an existing schedule keeps its every_s: PUT /v1/schedules), results saved every 25 as analyser `faces`. Showing uses the originals
   at full resolution (the user asked for that), but only for the 40 in each set (`Graph.original`, via the
   pre-signed downloadUrl, which rejects a bearer token); never clone the library. HEIC is decoded with pillow-heif
   and saved as JPEG (browsers can't show HEIC). The TV gets its own ~2080px copy (`tv` in each entry, used in TV mode):
