@@ -470,6 +470,17 @@ find). Testing takes over the TV screen, so ask first.
   automated grabbing (Sonarr/Radarr/Prowlarr against pirate trackers). A VPN (gluetun in front of qBittorrent) is
   offered, not built: it needs the user's provider.
 
+## Background jobs (task kind `run`, core/jobs.py)
+
+- The server as plain compute for any Claude Code session (the home-state skill's `job`, `jobs`, `status`, `logs`,
+  `fetch`, `cancel`): a Python script or shell command in a throwaway container (jobs/Dockerfile: Python 3.13 with
+  requests, httpx, bs4, lxml, pandas; image tagged by the Dockerfile's hash, built on first use) that sees only
+  data/tasks/<id>/ as /work, runs as uid 1000 with --cap-drop ALL, no-new-privileges, 1 GB / 2 CPUs / 30 min by
+  default (4 GB, 4 CPUs, 180 min at most), with the internet. No Claude on the server: the user wanted plain compute,
+  and `agent` tasks are only offered by a worker that has Claude Code. Output in output.log; GET
+  /v1/tasks/<id>/files[/path] serves the folder (confined to it; tests/test_core.py tries to escape).
+- Containers can reach the LAN (the core and HA need their tokens); keep that in mind before widening anything.
+
 ## Alerts to the phone (homeassistant/automations/home_alerts.json)
 
 - Push notifications through the Home Assistant app (`notify.mobile_app_sidharrths_iphone`), for things that need Sid:

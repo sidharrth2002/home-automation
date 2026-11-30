@@ -92,7 +92,8 @@ and without a cloud service, and answers in a British voice; the same speech rec
 
 **And I can just ask Claude.** Home Assistant's MCP server gives it the lights, the TV, the scenes and the calendar,
 so *"turn the TV lamps blue"* or *"lights out"* just works. Another set of tools gives it the home state itself, so
-a Claude session looking after my finances can update the portfolio the Hub shows.
+a Claude session looking after my finances can update the portfolio the Hub shows, and any Claude Code session can
+hand the mini PC a job (a scraper, a long script): it runs in a sandbox there, and the results come back when it's done.
 
 ## Everything it does
 
@@ -580,7 +581,8 @@ spotify_queue/      Spotify's Up next for the Hub: the queue, jump to a track, s
 hostwatch/          the Hub's Server card: this machine's live logs and vitals, sent only while someone's looking
 media/              torrents (qBittorrent) into a library Jellyfin streams to the TV: python -m media setup
 investments/        Hargreaves Lansdown, Trading 212, FT prices, fund exposure, Premium Bonds
-core/               the central state: SQLite, the API, publishing to Home Assistant, the task worker
+core/               the central state: SQLite, the API, publishing to Home Assistant, the task worker and its jobs
+jobs/               the sandbox background jobs run in (a small Python image)
 skills/home-state/  the Claude Code skill other sessions use to read and write the state
 home_mcp/           the same for Claude: stdio for Desktop (bin/install-mcp), HTTP on the server (--http, token per request)
 server/             the always-on Linux box: setup, check-hardware, move-from-mac, use-server, systemd unit

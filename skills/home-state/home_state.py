@@ -151,8 +151,8 @@ def main(argv):
     elif cmd == "get" and len(args) == 1:
         out = call("GET", args[0])
     elif cmd == "put" and len(args) == 2:
-        raw = sys.stdin.read() if args[1] == "-" else Path(args[1]).read_text()
-        out = call("PUT", args[0], json.loads(raw), if_match)
+        text = sys.stdin.read() if args[1] == "-" else Path(args[1]).read_text()
+        out = call("PUT", args[0], json.loads(text), if_match)
     elif cmd == "patch" and len(args) == 2:
         out = call("PATCH", args[0], json.loads(args[1]), if_match)
     elif cmd == "delete" and len(args) == 1:
