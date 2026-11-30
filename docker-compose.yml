@@ -18,6 +18,10 @@ services:
     restart: unless-stopped
     environment:
       - TZ=Europe/London
+      # no usage statistics or update checks sent to Grafana (stats.grafana.org every few seconds, in the logs)
+      - GF_ANALYTICS_REPORTING_ENABLED=false
+      - GF_ANALYTICS_CHECK_FOR_UPDATES=false
+      - GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES=false
     volumes:
       - ./data/telemetry:/data
       - ./telemetry/grafana/dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/home.yaml:ro
