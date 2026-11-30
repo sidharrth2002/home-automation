@@ -5,6 +5,8 @@ It only talks to the API (never the database file), so a worker can run on anoth
 - agent: a headless Claude Code session (`claude -p`) in its own workspace, data/tasks/<id>/. It can read that
   workspace and any `dirs` the task names, search and fetch the web, and write only in its workspace; nothing else
   unless the task lists more `tools`. The final answer, the transcript and any files it wrote stay in the workspace.
+- run: a Python script or shell command in a throwaway Docker container that sees only its own folder
+  (core/jobs.py): the server as plain compute for jobs sent from anywhere (the home-state skill's `job`).
 - revalue: today's FT prices for hand-written holdings (investments.revalue).
 - photos-look: look at a batch of photos for faces (photos.look), results into /v1/media/onedrive.
 - exposure: each held fund's asset allocation and regional weightings from the FT (investments.exposure).
@@ -25,7 +27,7 @@ import telemetry
 
 from common.env import load_env
 
-from . import client
+from . import client, jobs
 
 log = logging.getLogger("core.worker")
 ROOT = Path(__file__).resolve().parent.parent
@@ -133,6 +135,64 @@ def run_agent(ctx: Context):
             "cost_usd": final.get("total_cost_usd"), "seconds": round(time.monotonic() - started)}
 
 
+_image_lock = threading.Lock()
+
+
+def ensure_image(ctx: Context):
+    """Build the job image the first time (or after jobs/Dockerfile changes); later jobs reuse it."""
+    with _image_lock:
+        tag = jobs.image_tag()
+        if subprocess.run(["docker", "image", "inspect", tag], capture_output=True).returncode == 0:
+            return
+        ctx.progress(0.02, "building the job image (first time only)")
+        subprocess.run(["docker", "build", "--quiet", "-t", tag, str(jobs.IMAGE_DIR)], check=True, capture_output=True,
+                       timeout=1200)
+
+
+def run_job(ctx: Context):
+    inp = ctx.task["input"] or {}
+    work = WORKSPACES / str(ctx.task["id"])
+    inner = jobs.prepare(work, inp)
+    ensure_image(ctx)
+    cmd = jobs.docker_run(ctx.task["id"], work, inp, inner)
+    deadline = time.monotonic() + jobs.timeout_s(inp)
+    ctx.progress(0.05, "running")
+    started, lines, last_event = time.monotonic(), 0, 0.0
+    with open(work / "output.log", "w") as out:
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+        stopper = threading.Thread(target=_stop_container, args=(proc, ctx, deadline), daemon=True)
+        stopper.start()
+        for line in proc.stdout:
+            out.write(line)
+            out.flush()
+            lines += 1
+            now = time.monotonic()
+            if now - last_event >= 2:  # a taste of the output in the task's events, not every line
+                ctx.log(line.rstrip()[:300])
+                ctx.progress(None, f"running: {lines} lines of output")
+                last_event = now
+        code = proc.wait()
+    if ctx.cancelled.is_set():
+        return None
+    seconds = round(time.monotonic() - started)
+    if time.monotonic() > deadline:
+        raise TimeoutError(f"stopped after {jobs.timeout_s(inp) / 60:.0f} minutes (output.log has what it printed)")
+    tail = (work / "output.log").read_text(errors="replace")[-3000:]
+    if code != 0:
+        raise RuntimeError(f"exited with {code}:\n{tail}")
+    files = sorted(str(p.relative_to(work)) for p in work.rglob("*") if p.is_file() and not p.name.startswith("."))
+    return {"exit_code": code, "seconds": seconds, "files": files, "output_tail": tail}
+
+
+def _stop_container(proc: subprocess.Popen, ctx: Context, deadline: float):
+    """Cancelled or out of time: kill the container (stopping `docker run` alone would leave it running)."""
+    while proc.poll() is None:
+        if ctx.cancelled.is_set() or time.monotonic() > deadline:
+            subprocess.run(["docker", "kill", f"job-{ctx.task['id']}"], capture_output=True)
+            return
+        time.sleep(1)
+
+
 def agent_env() -> dict:
     """The worker's environment without this repo's secrets (.env), so an agent given a shell can't read them."""
     secret = set()
@@ -187,8 +247,10 @@ def run_exposure(ctx: Context):
     return refresh(progress=ctx.progress)
 
 
-HANDLERS = {"agent": run_agent, "revalue": run_revalue, "photos-look": run_photos_look,
+HANDLERS = {"agent": run_agent, "run": run_job, "revalue": run_revalue, "photos-look": run_photos_look,
             "premium-bonds": run_premium_bonds, "exposure": run_exposure}
+if not (shutil.which("claude") or (Path.home() / ".local" / "bin" / "claude").exists()):
+    del HANDLERS["agent"]  # Claude Code isn't on this machine (the server): leave agent tasks to one where it is
 FINISHED = telemetry.meter().create_counter("home.tasks.finished", description="tasks finished, by kind and outcome")
 DURATION = telemetry.meter().create_histogram("home.task.duration", unit="s", description="how long tasks took")
 

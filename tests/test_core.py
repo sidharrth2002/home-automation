@@ -401,6 +401,51 @@ def test_telemetry_off():
     print("telemetry OK")
 
 
+def test_jobs(tmp: Path):
+    """Jobs on the server: what's written where, what's refused, and fetching the results back over the API."""
+    from core import jobs
+    work = tmp / "tasks" / "7"
+    cmd = jobs.prepare(work, {"script": "print('hi')", "files": {"urls.txt": "a\nb", "in/data.bin": {"base64": "AAE="}},
+                              "packages": ["playwright==1.49.0"]})
+    assert (work / "main.py").read_text() == "print('hi')" and (work / "in" / "data.bin").read_bytes() == b"\x00\x01"
+    assert cmd[-1] == "pip install --quiet playwright==1.49.0 && python main.py"
+    assert jobs.prepare(tmp / "t8", {"command": "echo hi"})[-1] == "sh run.sh"
+    for bad in [{}, {"script": "x", "command": "y"}, {"script": "x", "files": {"../escape.txt": "no"}},
+                {"script": "x", "files": {".env": "no"}}, {"script": "x", "packages": ["--index-url=http://evil"]},
+                {"script": "x", "packages": ["a; rm -rf /"]}]:
+        try:
+            jobs.prepare(tmp / "t9", bad)
+            raise AssertionError(f"accepted {bad}")
+        except ValueError:
+            pass
+    run = jobs.docker_run(7, work, {"memory": "2g", "cpus": 9}, cmd)
+    assert run[:3] == ["docker", "run", "--rm"] and "2048m" in run and run[run.index("--cpus") + 1] == "4"
+    assert "--cap-drop" in run and f"{work.resolve()}:/work" in run and not any(".env" in a for a in run)
+    for bad in ("8g", "10k", "-1g"):
+        try:
+            jobs.memory_of(bad)
+            raise AssertionError(bad)
+        except ValueError:
+            pass
+    assert jobs.timeout_s({"timeout_min": 999}) == 180 * 60
+
+    db = DB(tmp / "jobs.db")
+    api = TestClient(create_app(db, ADMIN, workspaces=tmp / "tasks"))
+    admin = {"Authorization": f"Bearer {ADMIN}"}
+    t = expect(200, api.post("/v1/tasks", json={"kind": "run", "title": "Scrape", "input": {"script": "x"}}, headers=admin))
+    (tmp / "tasks" / str(t["id"])).mkdir(parents=True)
+    (tmp / "tasks" / str(t["id"]) / "out.csv").write_text("a,b\n")
+    (tmp / "secret.txt").write_text("keep out")
+    files = expect(200, api.get(f"/v1/tasks/{t['id']}/files", headers=admin))["items"]
+    assert files == [{"path": "out.csv", "bytes": 4}]
+    assert api.get(f"/v1/tasks/{t['id']}/files/out.csv", headers=admin).text == "a,b\n"
+    for sneaky in ("../secret.txt", "..%2Fsecret.txt", "%2E%2E/secret.txt", "nope.txt"):
+        assert api.get(f"/v1/tasks/{t['id']}/files/{sneaky}", headers=admin).status_code == 404, sneaky
+    expect(404, api.get("/v1/tasks/999/files", headers=admin))
+    assert api.get(f"/v1/tasks/{t['id']}/files").status_code == 401
+    print("jobs OK")
+
+
 def main():
     test_validate()
     test_telemetry_off()
@@ -411,6 +456,7 @@ def main():
         test_reopen_and_maintenance(tmp)
         test_tasks(tmp)
         test_agent_runner(tmp)
+        test_jobs(tmp)
         test_live(tmp)
         test_media(tmp)
 

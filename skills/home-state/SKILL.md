@@ -1,6 +1,6 @@
 ---
 name: home-state
-description: Read and update the user's home "core" state service (their central local database behind the Hub, TV and widget). Use when the user asks to update their portfolio or holdings (e.g. HSBC, savings, Premium Bonds), record finance notes, plans or to-dos for the home system, check what the Hub is showing, or otherwise read or write the home state. Not for controlling lights or the TV.
+description: Read and update the user's home "core" state service (their central local database behind the Hub, TV and widget), and run background jobs on their always-on home server. Use when the user asks to update their portfolio or holdings (e.g. HSBC, savings, Premium Bonds), record finance notes, plans or to-dos for the home system, check what the Hub is showing, or otherwise read or write the home state; and when they want something run on their home server / PC / box in the background (a scraper, a long script, a batch job), or ask how such a job is doing. Not for controlling lights or the TV.
 ---
 
 # Home state (core API)
@@ -67,3 +67,28 @@ checker straight away and after every monthly draw, and shows results on the Hub
 
 Show the user what you're about to change (old vs new figures), then write, then confirm with a `get`. Every write
 is recorded with this token's name in the audit log (`get 'audit?entity=portfolio'`).
+
+## Background jobs on the home server
+
+The user's always-on home server (a small Linux box) runs jobs for any Claude Code session: plain compute, no
+Claude on it. A job is a Python script or a shell command; it runs in a throwaway Docker container that sees only its
+own folder (no home data, secrets or code), with the internet, 1 GB of memory, 2 CPUs and 30 minutes by default
+(`--memory` up to 4g, `--minutes` up to 180). Python 3.13 with requests, httpx, beautifulsoup4, lxml and pandas is
+there already; `--package` adds more for that run. Jobs share the box with the home, so keep them modest.
+
+```bash
+H=~/.claude/skills/home-state/home_state.py
+python3 $H job scrape.py --file urls.txt --package playwright --minutes 60 --title "Scrape prices"
+python3 $H job --sh 'curl -sL https://example.org -o page.html && wc -c page.html'
+python3 $H jobs                 # the latest jobs
+python3 $H status 42            # progress, a taste of the output, and the result when done
+python3 $H logs 42              # all it has printed so far
+python3 $H fetch 42             # what it wrote, into ./job-42/ (or name files: fetch 42 out.csv)
+python3 $H cancel 42
+```
+
+Write the script to save its results as files in its working directory (e.g. `results.csv`) and print progress as
+it goes; `--file` sends inputs alongside (a few MB at most). Tell the user the job's id, check on it with `status`
+rather than waiting in a loop, and `fetch` the results when it's done. Only fetch what's public or the user's own:
+respect sites' terms and robots.txt, go gently on rate limits, and don't scrape behind logins without the user
+saying so.
