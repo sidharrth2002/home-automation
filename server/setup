@@ -136,8 +136,9 @@ ExecStartPre=/bin/sh -c "for i in $(seq 60); do grep -q ^nameserver /etc/resolv.
 if [[ ! -f $DROPIN ]] || [[ $(sudo cat "$DROPIN") != "$want_dropin" ]]; then
   if [[ $CHECK ]]; then need "Docker waiting for DNS ($DROPIN)"
   else
-    sudo mkdir -p "$(dirname "$DROPIN")" && echo "$want_dropin" | sudo tee "$DROPIN" >/dev/null && sudo systemctl daemon-reload
-    echo "  Docker now waits for the DNS servers at boot"
+    if sudo mkdir -p "$(dirname "$DROPIN")" && echo "$want_dropin" | sudo tee "$DROPIN" >/dev/null && sudo systemctl daemon-reload; then
+      echo "  Docker now waits for the DNS servers at boot"
+    else echo "  couldn't install $DROPIN (sudo)" >&2; fi
   fi
 fi
 
