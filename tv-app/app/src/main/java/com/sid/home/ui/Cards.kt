@@ -376,8 +376,9 @@ fun AppsRow(ctx: Ctx, modifier: Modifier = Modifier, first: androidx.compose.ui.
         )) {
             Pressable(onClick = { open() }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp), color = Hub.glass, scale = 1.03f) {
                 Column(Modifier.fillMaxWidth().height(58.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    HubIcon(icon, Hub.ink2, 17.dp); Spacer(Modifier.height(5.dp))
-                    Text(label, style = Hub.text(11.sp, Hub.ink2, 500), maxLines = 1, softWrap = false)
+                    // quiet shortcuts beside the app tiles: a small icon and a small, light label
+                    HubIcon(icon, Hub.ink2, 15.dp); Spacer(Modifier.height(4.dp))
+                    Text(label, style = Hub.text(9.5.sp, Hub.ink3, 400), maxLines = 1, softWrap = false)
                 }
             }
         }
