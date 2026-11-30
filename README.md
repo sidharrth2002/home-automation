@@ -2,7 +2,7 @@
 
 <p align="center">
   <b>The setup that runs my room in London.</b><br>
-  Three WiZ bulbs, two LED strips, a TCL Google TV and a Mac, tied together with Home Assistant,<br>
+  Three WiZ bulbs, two LED strips, a TCL Google TV, a mini PC and a Mac, tied together with Home Assistant,<br>
   a handful of Python services, a central state API, and a dashboard built from scratch.
 </p>
 
@@ -137,43 +137,58 @@ flowchart LR
         feeds["OneDrive, HL, Trading 212,<br/>FT (all read-only)"]
         calendar["iCloud + Google<br/>calendars"]
         claude["Claude<br/>(chat, Code, Desktop)"]
+        voice["Siri / the Action button<br/>(the Home Assistant app)"]
     end
-    subgraph mac["Mac, supervised by ./home"]
+    subgraph server["Mini PC (Debian, always on, systemd)"]
         direction TB
-        services["Services<br/>music sync · photos · investments<br/>backlight · voice · widget feed<br/>sleep timer · Spotify queue"]
+        ha["Home Assistant<br/>(Docker)"]
+        services["Services<br/>photos · investments · backlight (Bluetooth)<br/>widget feed · sleep timer · Spotify queue<br/>TV watchdog · Server card"]
         core[("core<br/>state database + API")]
         worker["Task worker<br/>(background jobs)"]
+        extras["Whisper + Piper (voice)<br/>Jellyfin + qBittorrent<br/>Grafana (Docker)"]
         services -->|"state"| core
         worker <-->|"tasks"| core
+        core -->|"sensors"| ha
+        extras <--> ha
     end
-    ha["Home Assistant<br/>(Docker)"]
-    media["qBittorrent + Jellyfin<br/>(Docker, optional)"]
+    subgraph mac["Mac, when it's on"]
+        direction TB
+        sync["music sync · voice<br/>(Core Audio, its voices)"]
+    end
+    tunnel["Cloudflare Tunnel<br/>(no open ports)"]
     subgraph out["Out"]
         direction TB
-        lights(("Bulbs + LED strip"))
-        screens["Hub · TV · iPhone widget"]
+        lights(("Bulbs + two LED strips"))
+        screens["Hub · TV app · iPhone<br/>(widget, alerts)"]
     end
-    music --> services
+    music --> sync
     feeds --> services
     calendar --> ha
     claude -->|"home-state"| core
     claude -->|"MCP"| ha
-    core -->|"sensors"| ha
-    services -->|"light shows<br/>(direct, low latency)"| lights
+    voice --> tunnel
+    sync <-->|"over the home Wi-Fi"| ha
+    sync -->|"light shows<br/>(direct, low latency)"| lights
+    services --> lights
     ha --> lights
     ha <--> screens
-    media -->|"films and shows"| screens
+    ha <--> tunnel
+    tunnel <-->|"from anywhere"| screens
+    extras -->|"films and shows"| screens
 ```
 
-Home Assistant runs in Docker. The audio side can't, because it needs Core Audio and the mic, and neither can the
-strip, because Docker on a Mac can't reach Bluetooth. So those services run natively on the Mac under a small
-supervisor, and `./home` starts and stops the lot together. The strip is a Home Assistant light like any other: the
-backlight service mirrors its state over Bluetooth, and during a show music sync drives it directly.
+Everything always-on runs on a small mini PC (a Ryzen box on Debian) under systemd, so it comes back by itself after
+a reboot or a power cut: Home Assistant and the other containers, the central state service with its task worker,
+and the services for photos, investments, the sleep timer, Spotify's queue, the phone widget and the TV. The cabinet
+strip hangs off its Bluetooth. Only what needs a Mac stays there: music sync listens to the Mac's own audio, and the
+announcements use its voices. Both talk to the server over the home Wi-Fi, and the house carries on when the Mac
+sleeps. From outside, the Hub is at a subdomain of my own domain through a Cloudflare Tunnel, behind Home
+Assistant's login, with no ports opened on the router; qBittorrent and Jellyfin stay on the home network.
 
 Shared state goes through `core`: services and other clients write to its API, it keeps the data in SQLite, and it
 pushes what the screens need into Home Assistant. [docs/core.md](docs/core.md) has the design. Every service also sends its logs, metrics and
-traces to a local Grafana ([docs/telemetry.md](docs/telemetry.md)). Each part's own detail, with diagrams, is in those
-docs and in [CLAUDE.md](CLAUDE.md).
+traces to a local Grafana ([docs/telemetry.md](docs/telemetry.md)), and the Hub's Server card streams the live logs.
+Each part's own detail, with diagrams, is in those docs and in [CLAUDE.md](CLAUDE.md).
 
 ## Running it
 
@@ -197,11 +212,12 @@ tv-app/deploy                                    # build the TV app and install 
 .venv/bin/python -m media setup                  # once, with COMPOSE_PROFILES=media: torrents and Jellyfin
 ```
 
-**Always on, from anywhere.** It can also run on a small Linux box (a mini PC on Debian) as an always-on server (systemd brings it back
-after a reboot or a power cut), with the Mac only adding what needs a Mac (music sync, its voices), and the Hub
-reachable from outside at a subdomain of your own through a Cloudflare Tunnel, with no router ports opened.
-[server/README.md](server/README.md) is the step-by-step: `server/setup` and `server/check-hardware` on the server, `server/move-from-mac` and `server/use-server` on
-the Mac.
+**Always on, from anywhere.** That's one machine. Mine runs as two: a small Linux box (a mini PC on Debian) is the
+always-on server (systemd brings it back after a reboot or a power cut), the Mac only adds what needs a Mac (music
+sync, its voices), and the Hub is reachable from outside at a subdomain of my own through a Cloudflare Tunnel, with no
+router ports opened. [server/README.md](server/README.md) is the step-by-step: `server/setup` and
+`server/check-hardware` on the server, `server/move-from-mac` and `server/use-server` on the Mac. After that,
+`homeassistant.apply` runs on the server (it writes Home Assistant's config folder there).
 
 ## Deep dives
 
