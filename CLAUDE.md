@@ -153,7 +153,9 @@ find). Testing takes over the TV screen, so ask first.
   logs a new kind of secret. Each machine running the stack streams; the card switches between them (a server
   is picked over the Mac). Linux reads the whole journal through the `systemd-journal` group (server/setup).
 - Feeds published by services (REST states, gone after an HA restart until republished): `sensor.investments`,
-  `sensor.investment_<sedol>`, `sensor.trading212`, `sensor.system_health`, `sensor.photo_library` (% of the library looked at), `sensor.premium_bonds` (Hub: NS&I group + health tile),
+  `sensor.investment_<sedol>`, `sensor.trading212`, `sensor.system_health` (the server's; its `host` has disk, load and on Linux `temp_c`,
+  `mem_free_pct`, `strip_connected`), `sensor.system_health_mac` (a Mac with HOME_ONLY reports its own there: the two
+  overwrote each other until 2026-11-30), `sensor.photo_library` (% of the library looked at), `sensor.premium_bonds` (Hub: NS&I group + health tile),
   `sensor.photo_frame` (photos: src, bg, label,
   portrait, people; shown in the Hub's Memories card and the screensaver).
 
@@ -464,6 +466,17 @@ find). Testing takes over the TV screen, so ask first.
 - Help with legitimate use only (own media, public-domain / Creative Commons, Linux images); no piracy indexers or
   automated grabbing (Sonarr/Radarr/Prowlarr against pirate trackers). A VPN (gluetun in front of qBittorrent) is
   offered, not built: it needs the user's provider.
+
+## Alerts to the phone (homeassistant/automations/home_alerts.json)
+
+- Push notifications through the Home Assistant app (`notify.mobile_app_sidharrths_iphone`), for things that need Sid:
+  a server service not running (5 min), the server's supervisor silent (5 min), disk < 10 %, `temp_c` >= 85,
+  `mem_free_pct` < 5, `strip_connected` false (10 min), investments paused. One per problem (`tag` = the trigger id
+  without `_ok`); its `_ok` trigger sends `clear_notification` with the same tag, so it quietly goes away; passive
+  (silent) 22:00-08:00; tapping opens the Hub's Devices page. Not watched: Home Assistant itself down (it's the
+  sender), and the Mac (it sleeps).
+- Calm by design (the user has ADHD): add a problem only if it needs the user to act, with a `for:` long enough to skip
+  blips, and keep the wording plain.
 
 ## Voice assistant (compose profile `voice`, server)
 

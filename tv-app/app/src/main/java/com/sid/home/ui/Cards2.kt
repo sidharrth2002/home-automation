@@ -71,6 +71,8 @@ object Ids2 {
     const val HOLD = "timer.desk_lamp_manual"
     const val MAXB = "input_number.desk_lamp_max_brightness"
     const val HEALTH = "sensor.system_health"
+    const val HEALTH_MAC = "sensor.system_health_mac" // a Mac pointed at the server reports its own services here
+    val MAC_SERVICES = setOf("music_sync", "announce")
     const val INVEST = "sensor.investments"
     const val T212 = "sensor.trading212"
     const val TASKS = "sensor.core_tasks"
@@ -311,7 +313,17 @@ fun HealthCard(ctx: Ctx, connected: Boolean, calendars: Int, modifier: Modifier 
     val services = h?.obj("services")
     val hour = LocalDateTime.now().hour
     val daytime = hour in 7..21
+    // the Mac's own services, when it reports separately: it sleeps, so a quiet Mac is "asleep", not a fault
+    val mac = ctx.s[Ids2.HEALTH_MAC]
+    val macAge = parseTime(mac?.str("updated"))?.let { Duration.between(it, LocalDateTime.now()).seconds } ?: Long.MAX_VALUE
+    val macOk = mac != null && mac.state != "stopped" && macAge < 180
     fun svc(key: String, label: String, missing: String = "Not set up", okDetail: () -> String): Triple<Lvl, String, String> {
+        if (mac != null && key in Ids2.MAC_SERVICES) {
+            if (!macOk) return Triple(Lvl.IDLE, label, "On the Mac, which is asleep or off")
+            val sv = mac.obj("services")?.get(key)?.jsonObject ?: return Triple(Lvl.IDLE, label, missing)
+            val running = sv["state"]?.jsonPrimitive?.contentOrNull == "running"
+            return if (running) Triple(Lvl.OK, label, okDetail() + " · on the Mac") else Triple(Lvl.WARN, label, "Not running on the Mac")
+        }
         if (!supOk) return Triple(Lvl.IDLE, label, "Unknown while the supervisor isn't reporting")
         val sv = services?.get(key)?.jsonObject ?: return Triple(Lvl.IDLE, label, missing)
         val state = sv["state"]?.jsonPrimitive?.contentOrNull

@@ -35,6 +35,8 @@ const TV = "media_player.smart_tv_pro";
 const TV_AUTO = "automation.tv_bias_lighting";
 const TV_REMOTE = "remote.smart_tv_pro";
 const HEALTH = "sensor.system_health";
+const HEALTH_MAC = "sensor.system_health_mac"; // a Mac pointed at the server reports its own (music sync, voice) here
+const MAC_SERVICES = new Set(["music_sync", "announce"]);
 const INVEST = "sensor.investments";
 const PHOTOS = "sensor.photo_frame";
 const GUEST = "input_boolean.guest_photos"; // guest mode: landscapes instead of my photos (the photos service swaps the set)
@@ -1023,14 +1025,24 @@ if (AMBIENT) setInterval(() => { quote = QUOTES[Math.floor(Math.random() * QUOTE
 const ago = (ms) => { const m = Math.round(ms / 60000); return !Number.isFinite(m) ? "no refresh yet" : m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 2880 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
 const upFor = (ms) => { const m = Math.floor(ms / 60000); return m < 60 ? `${m} min` : m < 2880 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${Math.floor(m / 1440)} d`; };
 const ageMs = (iso) => iso ? Date.now() - new Date(iso).getTime() : Infinity;
-section("#health", () => [HEALTH, INVEST, T212, TASKS, BONDS, PHOTOS, LIBRARY, GUEST, SYNC, MODE, HOME, WEATHER, TV, ...LIGHTS.map((l) => l.id), ...calIds()], () => {
+section("#health", () => [HEALTH, HEALTH_MAC, INVEST, T212, TASKS, BONDS, PHOTOS, LIBRARY, GUEST, SYNC, MODE, HOME, WEATHER, TV, ...LIGHTS.map((l) => l.id), ...calIds()], () => {
   const h = S[HEALTH];
   const ha = h?.attributes ?? {};
   const hAge = ageMs(ha.updated);
   const supOk = !!h && h.state !== "stopped" && hAge < 180_000;
   const daytime = new Date().getHours() >= 7 && new Date().getHours() < 22;
 
+  // the Mac's own services, when it reports separately: it sleeps, so a quiet Mac is "asleep", not a fault
+  const mac = S[HEALTH_MAC];
+  const macOk = !!mac && mac.state !== "stopped" && ageMs(mac.attributes?.updated) < 180_000;
   const svcTile = (key, label, okDetail, missing = "Not set up") => {
+    if (mac && MAC_SERVICES.has(key)) {
+      if (!macOk) return ["idle", label, "On the Mac, which is asleep or off"];
+      const sv = mac.attributes.services?.[key];
+      if (!sv) return ["idle", label, missing];
+      const rs = sv.restarts ? ` · restarted ${sv.restarts}×` : "";
+      return sv.state === "running" ? [sv.restarts >= 3 ? "warn" : "ok", label, `${okDetail()} · on the Mac${rs}`] : ["warn", label, `${sv.state === "restarting" ? "Restarting" : "Stopped"} on the Mac${rs}`];
+    }
     if (!supOk) return ["idle", label, "Unknown while the supervisor isn't reporting"];
     const sv = ha.services?.[key];
     if (!sv) return ["idle", label, missing];
@@ -1057,9 +1069,10 @@ section("#health", () => [HEALTH, INVEST, T212, TASKS, BONDS, PHOTOS, LIBRARY, G
   else if (hAge > 180_000) sup = ["bad", "Supervisor", `Not reporting · last seen ${ago(hAge)}`];
   else {
     const host = ha.host ?? {};
-    const { disk_free_pct: disk, load1: load, cores = 1 } = host;
-    const lvl = disk != null && disk < 5 ? "bad" : (disk != null && disk < 10) || (load != null && load > cores * 1.5) ? "warn" : "ok";
-    sup = [lvl, "Supervisor", `Up ${upFor(ageMs(ha.supervisor_since))}${load != null ? ` · load ${load}` : ""}${disk != null ? ` · ${Math.round(disk)}% disk free` : ""}`];
+    const { disk_free_pct: disk, load1: load, cores = 1, temp_c: temp, mem_free_pct: mem } = host;
+    const lvl = (disk != null && disk < 5) || temp >= 90 ? "bad"
+      : (disk != null && disk < 10) || (load != null && load > cores * 1.5) || temp >= 85 || (mem != null && mem < 5) ? "warn" : "ok";
+    sup = [lvl, "Supervisor", `Up ${upFor(ageMs(ha.supervisor_since))}${load != null ? ` · load ${load}` : ""}${disk != null ? ` · ${Math.round(disk)}% disk free` : ""}${temp != null ? ` · ${temp}°C` : ""}`];
   }
 
   const cals = calIds();
@@ -1073,7 +1086,8 @@ section("#health", () => [HEALTH, INVEST, T212, TASKS, BONDS, PHOTOS, LIBRARY, G
   const weather = !w || ["unavailable", "unknown"].includes(w.state) ? ["warn", "Weather", "No data"]
     : ["ok", "Weather", `${Math.round(w.attributes.temperature)}° · ${esc((WEATHER_ICON[w.state] ?? [])[1] ?? w.state)}`];
 
-  const down = LIGHTS.filter((l) => !S[l.id] || S[l.id].state === "unavailable");
+  // the cabinet strip's template light is always "available"; its Bluetooth link is what can drop (the server reports it)
+  const down = LIGHTS.filter((l) => !S[l.id] || S[l.id].state === "unavailable" || (l.id === STRIP && supOk && ha.host?.strip_connected === false));
   const bulbs = !down.length ? ["ok", "Bulbs", `All ${LIGHTS.length} reachable`]
     : down.length === LIGHTS.length ? ["bad", "Bulbs", "None reachable"]
     : ["warn", "Bulbs", `${down.map((l) => esc(l.name)).join(", ")} unreachable`];

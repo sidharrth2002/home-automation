@@ -49,7 +49,9 @@
 The dashboard is plain HTML and JavaScript on Home Assistant's websocket API, with no build step. The orbs are the
 lamps in whatever colour they are right now, and the whole page takes its light from them. Below
 the fold: the photo frame, every account in one place, the desk lamp's view of the sky, a remote for the TV and a
-health card that says what's running and how fresh everything is. The music card shows Spotify's **Up next**: press
+health card that says what's running and how fresh everything is. When something needs me (a service down, the
+server running hot or low on space, the cabinet strip disconnected) my phone gets one calm notification, silent at
+night, which disappears by itself once it's fixed. The music card shows Spotify's **Up next**: press
 a song to jump to it, or search and add one.
 
 <table>
