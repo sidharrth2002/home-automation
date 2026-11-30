@@ -178,3 +178,62 @@ on the home network: neither goes through the tunnel.
 | `server/setup --check` | what's missing, without changing anything |
 | `server/check-hardware` | the hardware, again (e.g. after adding memory) |
 | `git pull && ./home reload` | ship a change to the server |
+
+## When something's wrong: what to check, in order
+
+Written after an evening of going in circles (2026-11-30), so the next time starts at the answer.
+
+### "The Mac (or phone) can't reach the server, but the home works"
+
+The giveaway: lights, scenes, the Hub through the public address and the alerts all work, because they're started
+by the server itself; but `ssh`, `homeserver.local`, the TV app, the phone widget and `http://<server>:8123` from
+another device fail. The server is fine; something between it and the other device isn't.
+
+1. **Get in another way first** (it doesn't depend on the home Wi-Fi): SSH through the Cloudflare Tunnel.
+   ```sh
+   ssh -o ProxyCommand="cloudflared access ssh --hostname %h" <user>@<ssh hostname>
+   ```
+   One-time setup, in Cloudflare: the tunnel gets a published route `ssh.<domain>` → `ssh://localhost:22`, and Zero
+   Trust → Access → Applications gets a self-hosted app on that hostname with an Allow policy for your email (one-time
+   PIN). On the Mac: `brew install cloudflared`, `cloudflared access login https://ssh.<domain>` once.
+   Without SSH, Home Assistant's websocket over the public address still works for reading state, and the Server
+   card's stream (`hostwatch_watch`) shows the server's logs. Cloudflare's bot filter rejects scripts' plain HTTP
+   (403); the websocket gets through.
+2. **Did its address change?** Its Wi-Fi log, or the router's *Connected Devices* page, shows the address it has now.
+   Everything else (the TV app, the widget, the Mac's `.env`) points at the reserved one. Fix: the router's
+   **MAC-IP Bind** (Advanced Settings → Router → MAC-IP Bind on the ZTE hub; enable it, add the MAC and address, then
+   *Restart Device*, which takes the house offline for ~3 minutes).
+3. **Does the other device get an answer at all?** On the Mac, `arp -an | grep <server>`: `(incomplete)` means the
+   server never answered "who has this address". From the server, `ip neigh show <mac's address>` after a ping:
+   `FAILED` the same way round. If the router, bulbs and TV answer both of them, the router is keeping these two apart.
+4. **Which band are they on?** On the server: `iw dev wlan0 link` (freq 24xx = 2.4 GHz, 5xxx = 5 GHz). On the Mac:
+   `system_profiler SPAirPortDataType` (Channel). **This router keeps devices on its 5 GHz radio from seeing each
+   other** (there's no setting for it; "AP isolation" under Wi-Fi Settings → Main SSID is off and isn't it) but
+   bridges 5 GHz to 2.4 GHz fine. So the server stays on 2.4 GHz (`freq_list` below), and the Mac and phone reach it
+   across bands, as they reach the bulbs.
+5. **Is the Wi-Fi card dozing?** `iw dev wlan0 get power_save` must say `off`: with it on, the Realtek RTL8822CE
+   misses broadcasts (those "who has" questions).
+
+Both settings live in the `wlan0` stanza of `/etc/network/interfaces`, so they come back after every restart and
+every reconnect:
+```
+	post-up /usr/sbin/iw dev wlan0 set power_save off
+	post-up /usr/sbin/wpa_cli -i wlan0 set_network 0 freq_list "2412 2417 2422 2427 2432 2437 2442 2447 2452 2457 2462 2467 2472" >/dev/null && /usr/sbin/wpa_cli -i wlan0 reassociate >/dev/null
+```
+Try a Wi-Fi change live first with an automatic undo, so a mistake can't strand the server off the network:
+`sudo systemd-run --on-active=180 --unit=wifi-rollback sh -c 'wpa_cli -i wlan0 set_network 0 freq_list "" && wpa_cli -i wlan0 reassociate'`,
+then the change; if it's still reachable, `sudo systemctl stop wifi-rollback.timer`.
+
+What didn't help, so you needn't: restarting the server (it came back on the same radio, with a new address);
+turning the Mac's Wi-Fi off and on (it rejoined 5 GHz); static ARP entries on the Mac (the frames still didn't
+arrive); router "AP isolation" (already off).
+
+### Other things that look alike
+
+- **"Now playing" stuck, the music card missing, no spoken "Welcome home":** those came from the Mac (music sync
+  reads its Spotify app; announcements use its voices). Is the Mac's stack running (`./home status` there)?
+- **The cabinet strip doesn't respond after a restart:** the backlight service releases a link BlueZ kept from the old
+  process (`release_stale`); `bluetoothctl devices Connected` shows who holds it.
+- **The phone shows an old Hub:** fixed for good (index.html is a loader); re-add it to the home screen once from
+  `/local/hub/index.html?app` if it was added before 2026-11-30.
+- **A deploy didn't show up:** `homeassistant.apply` runs on the server (it writes Home Assistant's config there).
