@@ -42,5 +42,5 @@ if [[ $had_home != 0 ]] && ! "$ADB" -s "$SERIAL" shell settings get secure enabl
   ./home on >/dev/null
 fi
 if [[ ${1:-} == --no-open ]]; then echo "installed on the TV (not opened)"; exit 0; fi
-"$ADB" -s "$SERIAL" shell am start -n com.sid.home/.MainActivity >/dev/null
+"$ADB" -s "$SERIAL" shell am start -n com.sid.home/.HomeActivity >/dev/null
 echo "installed and opened on the TV"

@@ -122,6 +122,25 @@ PY
   fi
 fi
 
+# ── Docker waits for DNS ────────────────────────────────────────
+# Docker starts the containers at boot, and each copies the host's /etc/resolv.conf as it starts. Over Wi-Fi the
+# address can come before the DNS servers do: Home Assistant once kept an empty list, and nothing it fetched from the
+# internet (weather, calendars, Spotify) resolved until it was restarted (2026-11-30). So Docker waits for them.
+DROPIN=/etc/systemd/system/docker.service.d/wait-for-dns.conf
+want_dropin='[Unit]
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+ExecStartPre=/bin/sh -c "for i in $(seq 60); do grep -q ^nameserver /etc/resolv.conf && exit 0; sleep 1; done; exit 0"'
+if [[ ! -f $DROPIN ]] || [[ $(sudo cat "$DROPIN") != "$want_dropin" ]]; then
+  if [[ $CHECK ]]; then need "Docker waiting for DNS ($DROPIN)"
+  else
+    sudo mkdir -p "$(dirname "$DROPIN")" && echo "$want_dropin" | sudo tee "$DROPIN" >/dev/null && sudo systemctl daemon-reload
+    echo "  Docker now waits for the DNS servers at boot"
+  fi
+fi
+
 # ── systemd ─────────────────────────────────────────────────────
 UNIT=/etc/systemd/system/home-stack.service
 want=$(sed -e "s|@USER@|$USER|g" -e "s|@DIR@|$DIR|g" server/home-stack.service)
