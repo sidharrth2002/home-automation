@@ -99,15 +99,16 @@ fi
 # migrated, "yaml_migration_done"), so the trusted proxies go there: 127.0.0.1 is the tunnel on this machine (host
 # networking), 172.16.0.0/12 is Docker's private networks (the tunnel on the Mac). Only edited with HA stopped.
 HTTPCONF=homeassistant/config/.storage/http
-proxied() { python3 -c 'import json,sys; s=json.load(open(sys.argv[1]))["data"]["stable"]; sys.exit(0 if s.get("use_x_forwarded_for") and "127.0.0.1" in s.get("trusted_proxies", []) else 1)' "$HTTPCONF"; }
-if [[ ! -f $HTTPCONF ]]; then
+# Home Assistant (root, in Docker) owns its config once it has run, so both go through sudo
+proxied() { sudo cat "$HTTPCONF" | python3 -c 'import json,sys; s=json.load(sys.stdin)["data"]["stable"]; sys.exit(0 if s.get("use_x_forwarded_for") and "127.0.0.1" in s.get("trusted_proxies", []) else 1)'; }
+if ! sudo test -f "$HTTPCONF"; then
   need "$HTTPCONF (run server/move-from-mac on the Mac first)"
 elif ! proxied; then
   if [[ $CHECK ]]; then need "Home Assistant trusting the tunnel ($HTTPCONF)"
   elif docker inspect -f '{{.State.Running}}' homeassistant 2>/dev/null | grep -q true; then
     echo "  Home Assistant is running: ./home down, then server/setup again, to let it trust the tunnel" >&2
   else
-    python3 - "$HTTPCONF" <<'PY'
+    sudo python3 - "$HTTPCONF" <<'PY'
 import json, sys
 p = sys.argv[1]
 d = json.load(open(p))
