@@ -225,6 +225,29 @@ def track(t: dict | None) -> dict | None:
     return {"name": t.get("name") or "Untitled", "artist": who, "image": thumb(images), "uri": t["uri"]}
 
 
+def player() -> dict | None:
+    """What's playing on any of the account's devices (the TV, a phone, the Mac): None when nothing is."""
+    p = call("GET", "/me/player", query={"additional_types": "episode"})
+    item = (p or {}).get("item")
+    if not item:
+        return None
+    images = (item.get("album") or {}).get("images") or item.get("images") or (item.get("show") or {}).get("images") or []
+    who = ", ".join(a.get("name", "") for a in item.get("artists") or []) or (item.get("show") or {}).get("name", "")
+    return {"id": item.get("id"), "title": item.get("name") or "Untitled", "artist": who,
+            "art": images[0]["url"] if images else None, "playing": bool(p.get("is_playing")),
+            "position": (p.get("progress_ms") or 0) / 1000, "duration": (item.get("duration_ms") or 0) / 1000,
+            "device": (p.get("device") or {}).get("name")}
+
+
+def transport(command: str):
+    """Play/pause, next or previous on whichever device is playing."""
+    if command == "play_pause":
+        p = call("GET", "/me/player") or {}
+        call("PUT", "/me/player/pause" if p.get("is_playing") else "/me/player/play")
+    elif command in ("next", "previous"):
+        call("POST", f"/me/player/{command}")
+
+
 def queue() -> tuple[dict | None, list[dict]]:
     """What's playing now and what's up next (Spotify's own queue, then the playlist or album it's playing from)."""
     q = call("GET", "/me/player/queue") or {}

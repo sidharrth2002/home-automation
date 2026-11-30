@@ -72,7 +72,7 @@ class Sleeper:
         attrs = {"friendly_name": "Sleep timer", "icon": "mdi:bed-clock"}
         if t:
             attrs.update(ends_at=iso(t["ends"]), minutes=t["minutes"], playlist=t["name"], image=t.get("image"),
-                         uri=t["uri"])
+                         uri=t["uri"], starting=not t.get("device"))
         if error:
             attrs["error"] = error
         self.report(TIMER, "on" if t else "off", attrs)
@@ -104,19 +104,23 @@ class Sleeper:
         image = next((p.get("image") for p in playlists if p["uri"] == uri), None)
         name = name or next((p["name"] for p in playlists if p["uri"] == uri), "Spotify")
         # "on" before the TV wakes, so the TV's bias lighting stays out of the way
-        self.t = {"ends": self.now() + minutes * 60, "minutes": minutes, "uri": uri, "name": name, "image": image,
-                  "device": None, "volume": None, "applied": None}
-        self.publish()
+        t = self.t = {"ends": self.now() + minutes * 60, "minutes": minutes, "uri": uri, "name": name, "image": image,
+                      "device": None, "volume": None, "applied": None}
+        self.publish()  # "starting" until the TV shows up in Spotify (up to a minute): the UIs say so
         if (await self.tv_state()) != "on":
             await self.ha_service("media_player", "turn_on", TV)
         device = await self._wait_for_tv()
+        if self.t is not t:  # cancelled, or another start, while the TV was waking: that one is in charge now
+            return log.info("sleep timer: a start was superseded while waiting for the TV")
         if not device:
             self.t = None
             self.save()
             self.publish("The TV didn't show up in Spotify. Is the TV on, and Spotify signed in on it?")
             return
-        self.t["device"], self.t["volume"] = device["id"], device.get("volume_percent") or 30
+        t["device"], t["volume"] = device["id"], device.get("volume_percent") or 30
         await asyncio.to_thread(self.sp.play, device["id"], uri)
+        if self.t is not t:
+            return
         await self.ha_service("script", "turn_on", "script.sleep_lights")
         await self._tv_backup(minutes)
         self.save()

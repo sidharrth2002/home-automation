@@ -391,7 +391,7 @@ section("#sleep", () => [SLEEP_T, PLAYLISTS], () => {
       <div class="sleep-now">
         <div class="pl-art" ${img ? `style="background-image:url('${esc(img)}')"` : ""}>${img ? "" : I.music}</div>
         <div><b class="sleep-left" id="sleep-left" data-ends="${esc(at(SLEEP_T, "ends_at"))}">${sleepLeft(at(SLEEP_T, "ends_at"))}</b>
-          <small>${esc(at(SLEEP_T, "playlist") ?? "Spotify")} on the TV · fades out at the end</small></div>
+          <small>${at(SLEEP_T, "starting") ? "Starting on the TV… (it can take up to a minute)" : `${esc(at(SLEEP_T, "playlist") ?? "Spotify")} on the TV · fades out at the end`}</small></div>
         <div class="sleep-acts"><button class="ghost" data-act="sleep-extend">+15 min</button>
           <button class="ghost" data-act="sleep-cancel">Cancel</button></div>
       </div>`;

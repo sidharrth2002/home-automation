@@ -48,5 +48,48 @@ def run():
     print("announce OK")
 
 
+
+def server_voice():
+    """The server's Piper path: steps aside for the Mac, waits for the TV, never talks over a film."""
+    import asyncio
+    from datetime import datetime, timezone
+    import announce.__main__ as an
+
+    class FakeHA:
+        def __init__(self, st):
+            self.st, self.calls = st, []
+
+        async def call(self, **msg):
+            if msg["type"] == "get_states":
+                return [{"entity_id": k, **v} for k, v in self.st.items()]
+            self.calls.append((msg.get("domain"), msg.get("service"), msg.get("service_data")))
+
+    def home(app, mac_announce=None):
+        st = {an.TV_REMOTE: {"state": "on", "attributes": {"app_id": app}}, an.TV_CAST: {"state": "idle", "attributes": {}}}
+        if mac_announce:
+            st["sensor.system_health_mac"] = {"state": "ok", "attributes": {"updated": datetime.now(timezone.utc).isoformat(),
+                                                                          "services": {"announce": {"state": mac_announce}}}}
+        return FakeHA(st)
+
+    real_sleep = asyncio.sleep
+    an.asyncio.sleep = lambda *_: real_sleep(0)
+    try:
+        for app, mac, target, spoken in [("com.sid.home", None, None, True),              # the Hub's screensaver: say it
+                                         ("com.netflix.ninja", None, None, False),       # a film: stay quiet
+                                         ("com.netflix.ninja", None, "tv", True),        # asked for the TV: say it
+                                         ("com.sid.home", "running", None, False)]:      # the Mac is here: its job
+            ha = home(app, mac)
+            asyncio.run(an.speak_with_piper(ha, {"text": "Welcome home, Sid.", **({"target": target} if target else {})},
+                                            asyncio.Lock()))
+            said = any(c[:2] == ("tts", "speak") for c in ha.calls)
+            assert said == spoken, (app, mac, target, ha.calls)
+            if said:
+                assert ha.calls[0][2]["media_player_entity_id"] == an.TV_CAST and ha.calls[0][2]["message"] == "Welcome home, Sid."
+    finally:
+        an.asyncio.sleep = real_sleep
+    print("server voice OK")
+
+
 if __name__ == "__main__":
     run()
+    server_voice()

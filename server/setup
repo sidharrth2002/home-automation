@@ -85,7 +85,8 @@ else
     if [[ $CHECK ]]; then need ".env $1"; else echo "$1=$2" >> .env; echo "  .env: $1=$2"; fi
   }
   add COMPOSE_FILE "docker-compose.yml:docker-compose.server.yml"
-  add HOME_SKIP "music_sync,announce"   # they need a Mac (its audio and voices); the Mac runs them: server/use-server
+  add HOME_SKIP "music_sync"            # it needs a Mac (its audio); the Mac runs it: server/use-server. announce runs
+                                        # here too: Piper on the TV while the Mac's own isn't running
   add CORE_BIND "0.0.0.0"               # so the Mac's services reach core (token-protected)
   add BACKLIGHT_BIND "0.0.0.0"          # so the Mac's music sync can drive the strip
   add MCP_BIND "0.0.0.0"                # the home-state MCP for Claude on the Mac and other devices (token-protected)

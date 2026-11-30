@@ -69,5 +69,48 @@ def run():
     print("spotify queue OK")
 
 
+
+def stand_in():
+    """With the Mac's music sync away, now-playing comes from Spotify's player, in the Mac's shape; with it there, not."""
+    from datetime import datetime, timezone
+    import spotify_queue.__main__ as sq
+    sent, clock = [], [1000.0]
+
+    class FakeSp:
+        p = {"id": "t1", "title": "Sienna", "artist": "The Marías", "art": "https://i/a.jpg", "playing": True,
+             "position": 12.0, "duration": 200.0, "device": "TV"}
+
+        def player(self):
+            return self.p
+
+    sp = FakeSp()
+    n = sq.NowPlaying(lambda e, st, a: sent.append((e, st, a)), sp=sp, palette_of=lambda url: ["#aa3355"], now=lambda: clock[0])
+
+    async def go():
+        assert await n.refresh() is True
+        e, st, a = sent[-1]
+        assert e == sq.NOW and st == "Sienna — The Marías" and a["player_state"] == "playing"
+        assert a["entity_picture"] == "https://i/a.jpg" and a["palette"] == ["#aa3355"] and a["media_duration"] == 200.0
+        clock[0] += 5
+        assert await n.refresh() is False and len(sent) == 1, "nothing new: nothing sent"
+        clock[0] += sq.POSITION_EVERY_S
+        await n.refresh()
+        assert len(sent) == 2, "a playing track's position is refreshed now and then"
+        sp.p = {**sp.p, "playing": False}
+        assert await n.refresh() is False and sent[-1][2]["player_state"] == "paused", "paused: reported, not a new track"
+        sp.p = None
+        await n.refresh()
+        assert sent[-1][1] == "Nothing playing" and sent[-1][2]["player_state"] == "stopped"
+
+    asyncio.run(go())
+    fresh = datetime.now(timezone.utc).isoformat()
+    mac = lambda state, updated=fresh: {sq.MAC_HEALTH: {"attributes": {"updated": updated, "services": {"music_sync": {"state": state}}}}}
+    assert sq.mac_active(mac("running")) and not sq.mac_active(mac("stopped"))
+    assert not sq.mac_active(mac("running", "2026-01-01T00:00:00+00:00")), "a Mac that stopped reporting (asleep) is away"
+    assert not sq.mac_active({}), "no Mac at all"
+    print("now playing stand-in OK")
+
+
 if __name__ == "__main__":
     run()
+    stand_in()
