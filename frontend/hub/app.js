@@ -1329,7 +1329,7 @@ document.addEventListener("click", (ev) => {
   if (act === "tv-key") return ev.detail === 0 ? tvKey(v) : undefined;
   if (act === "tv-power") return call("media_player", is(TV, "on") ? "turn_off" : "turn_on", { entity_id: TV });
   if (act === "tv-mute") return call("media_player", "volume_mute", { entity_id: TV, is_volume_muted: !at(TV, "is_volume_muted") });
-  if (act === "tv-app") { toast(`Opening ${el.dataset.name}…`); return call("media_player", "play_media", { entity_id: TV, media_type: "app", media_id: v }); }
+  if (act === "tv-app") { toast(`Opening ${el.dataset.name}…`); return call("media_player", "play_media", { entity_id: TV, media_content_type: "app", media_content_id: v }); }
   if (act === "job") return openJob(Number(v));
   if (act === "holding") {
     openHolding = { sedol: v, range: "1Y" };
