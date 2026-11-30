@@ -240,7 +240,10 @@ arrive); router "AP isolation" (already off).
   is off (`adb connect <tv>` says *Connection refused*). Android switches wireless debugging off whenever the TV's
   Wi-Fi drops (a router restart did it); turn it on again on the TV (Settings → System → Developer options →
   Wireless debugging, and USB debugging). The phone gets an alert when it's been off for 15 minutes.
-- **Weather, calendars or Spotify stop updating in Home Assistant after a restart:** its container may have started
-  with no DNS servers (`docker exec homeassistant cat /etc/resolv.conf`); `docker restart homeassistant` fixes it,
-  and Docker now waits for DNS at boot (a systemd drop-in from server/setup).
+- **Weather, calendars or Spotify stop updating, Jellyfin has no artwork, qBittorrent finds no peers, or the Server
+  card fills with red `dockerd ... [resolver] failed to query external DNS server ... 127.0.0.1:53`:** containers that
+  started before the server had its DNS servers can't look anything up. Check them all:
+  `for c in $(docker ps --format '{{.Names}}'); do echo $c; docker exec $c getent hosts github.com; done`, and
+  `docker restart <name>` the ones that fail. Docker now waits for DNS at boot (a systemd drop-in from server/setup),
+  which should stop it happening.
 - **A deploy didn't show up:** `homeassistant.apply` runs on the server (it writes Home Assistant's config there).
