@@ -110,7 +110,7 @@ node tests/widget_smoke.js                    # widget script against a strict S
 HARNESS_FEED=<feed.json> WIDGET_JS=data/widget/Home.js node tests/widget_smoke.js   # which taps a fresh draw gets
 .venv/bin/python -m widget install --copy     # widget script with the private addresses filled in, to the clipboard
 .venv/bin/python -m widget shortcuts          # signed Shortcuts for the lamps (into data/widget/shortcuts/)
-.venv/bin/python -m photos status | once | look | learn-me <photo>   # the photo frame (service every 4h; look = one batch)
+.venv/bin/python -m photos status | once | look | learn-me <photo>   # the photo frame (OneDrive once a day; look = one batch)
 tv-app/deploy                                 # build the TV app (release) and install it over adb (TV_HOST in .env)
 .venv/bin/python frontend/screenshot.py <out> [selector]   # headless screenshots; HUB_REDACT=1 blurs calendar
 ```
@@ -153,7 +153,9 @@ find). Testing takes over the TV screen, so ask first.
   logs a new kind of secret. Each machine running the stack streams; the card switches between them (a server
   is picked over the Mac). Linux reads the whole journal through the `systemd-journal` group (server/setup).
 - Feeds published by services (REST states, gone after an HA restart until republished): `sensor.investments`,
-  `sensor.investment_<sedol>`, `sensor.trading212`, `sensor.system_health`, `sensor.photo_library` (% of the library looked at), `sensor.premium_bonds` (Hub: NS&I group + health tile),
+  `sensor.investment_<sedol>`, `sensor.trading212`, `sensor.system_health` (the server's; its `host` has disk, load and on Linux `temp_c`,
+  `mem_free_pct`, `strip_connected`), `sensor.system_health_mac` (a Mac with HOME_ONLY reports its own there: the two
+  overwrote each other until 2026-11-30), `sensor.photo_library` (% of the library looked at), `sensor.premium_bonds` (Hub: NS&I group + health tile),
   `sensor.photo_frame` (photos: src, bg, label,
   portrait, people; shown in the Hub's Memories card and the screensaver).
 
@@ -400,9 +402,10 @@ find). Testing takes over the TV screen, so ask first.
   agent tasks always get `--disallowedTools` AGENT_DENY (rclone, rm, writes under CloudStorage, reading rclone.conf).
   Never re-authorise rclone with wider scopes, and never point a task with a shell at the sync folder.
 - Photos: OneDrive sign-in is the rclone remote `onedrive` (read-only scopes; `rclone config reconnect onedrive:` if it
-  lapses), so no Azure app is needed and it runs on a Pi. Only metadata is listed (Graph delta every 4h; the
+  lapses), so no Azure app is needed and it runs on a Pi. Only metadata is listed (Graph delta once a day, at
+  REFRESH_HOUR 05:00, data/photos/last_refresh so a restart doesn't pull again: the user asked to go easy on the API; the
   index lives in core's `media` tables, /v1/media/onedrive, not a JSON file). Judging uses ~800px thumbnails: the
-  worker's `photos-look` task, hourly, 150 a run, results saved every 25 as analyser `faces`. Showing uses the originals
+  worker's `photos-look` task, daily, 500 a run (an existing schedule keeps its every_s: PUT /v1/schedules), results saved every 25 as analyser `faces`. Showing uses the originals
   at full resolution (the user asked for that), but only for the 40 in each set (`Graph.original`, via the
   pre-signed downloadUrl, which rejects a bearer token); never clone the library. HEIC is decoded with pillow-heif
   and saved as JPEG (browsers can't show HEIC). The TV gets its own ~2080px copy (`tv` in each entry, used in TV mode):
@@ -463,6 +466,17 @@ find). Testing takes over the TV screen, so ask first.
 - Help with legitimate use only (own media, public-domain / Creative Commons, Linux images); no piracy indexers or
   automated grabbing (Sonarr/Radarr/Prowlarr against pirate trackers). A VPN (gluetun in front of qBittorrent) is
   offered, not built: it needs the user's provider.
+
+## Alerts to the phone (homeassistant/automations/home_alerts.json)
+
+- Push notifications through the Home Assistant app (`notify.mobile_app_sidharrths_iphone`), for things that need Sid:
+  a server service not running (5 min), the server's supervisor silent (5 min), disk < 10 %, `temp_c` >= 85,
+  `mem_free_pct` < 5, `strip_connected` false (10 min), investments paused. One per problem (`tag` = the trigger id
+  without `_ok`); its `_ok` trigger sends `clear_notification` with the same tag, so it quietly goes away; passive
+  (silent) 22:00-08:00; tapping opens the Hub's Devices page. Not watched: Home Assistant itself down (it's the
+  sender), and the Mac (it sleeps).
+- Calm by design (the user has ADHD): add a problem only if it needs the user to act, with a `for:` long enough to skip
+  blips, and keep the wording plain.
 
 ## Voice assistant (compose profile `voice`, server)
 

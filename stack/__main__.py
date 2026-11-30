@@ -25,7 +25,8 @@ import telemetry
 ROOT = Path(__file__).resolve().parent.parent
 PY = sys.executable
 GRACE_S = 10
-HEALTH_SENSOR = "sensor.system_health"
+HEALTH_SENSOR = "sensor.system_health"  # the server's (or the only machine's); a Mac that only adds its own services
+HEALTH_SENSOR_MAC = "sensor.system_health_mac"  # (HOME_ONLY, server/use-server) reports here, so they don't overwrite each other
 HEARTBEAT_S = 60
 
 log = logging.getLogger("home")
@@ -146,17 +147,47 @@ def snapshot(children, started_at, *, stopped=False):
         host["load1"] = round(os.getloadavg()[0], 2)
     except OSError:
         pass
-    host.update(cores=os.cpu_count(), platform=platform.system())
+    host.update(cores=os.cpu_count(), platform=platform.system(), **vitals())
     state = "stopped" if stopped else ("ok" if all(c.state == "running" for c in children) else "degraded")
     return state, {"friendly_name": "System health", "icon": "mdi:heart-pulse", "updated": iso(time.time()),
                    "supervisor_since": iso(started_at), "services": services, "host": host}
+
+
+def vitals() -> dict:
+    """Linux: the processor's temperature, free memory and whether the cabinet strip's Bluetooth link is up, for the
+    alerts (homeassistant/automations/home_alerts.json). Empty elsewhere."""
+    out = {}
+    for hw in Path("/sys/class/hwmon").glob("hwmon*"):
+        try:
+            if (hw / "name").read_text().strip() in ("k10temp", "coretemp", "zenpower"):
+                out["temp_c"] = round(int((hw / "temp1_input").read_text()) / 1000)
+                break
+        except (OSError, ValueError):
+            pass
+    try:
+        mem = dict(line.split(":", 1) for line in Path("/proc/meminfo").read_text().splitlines())
+        total, avail = (int(mem[k].split()[0]) for k in ("MemTotal", "MemAvailable"))
+        out["mem_free_pct"] = round(avail / total * 100, 1)
+    except (OSError, KeyError, ValueError):
+        pass
+    prefix = os.environ.get("BACKLIGHT_NAME")
+    if prefix and shutil.which("bluetoothctl"):
+        try:
+            linked = subprocess.run(["bluetoothctl", "devices", "Connected"], capture_output=True, text=True, timeout=5).stdout
+            out["strip_connected"] = any(l.split(" ", 2)[-1].startswith(prefix) for l in linked.splitlines())
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return out
 
 
 def post(state, attrs):
     token = os.environ.get("TOKEN")
     if not token:
         return
-    req = urllib.request.Request(f"{os.environ.get('HA_HTTP', 'http://localhost:8123')}/api/states/{HEALTH_SENSOR}",
+    sensor = HEALTH_SENSOR_MAC if os.environ.get("HOME_ONLY") else HEALTH_SENSOR
+    if sensor == HEALTH_SENSOR_MAC:
+        attrs = {**attrs, "friendly_name": "System health (Mac)"}
+    req = urllib.request.Request(f"{os.environ.get('HA_HTTP', 'http://localhost:8123')}/api/states/{sensor}",
                                  method="POST", data=json.dumps({"state": state, "attributes": attrs}).encode(),
                                  headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
     try:

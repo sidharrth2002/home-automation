@@ -126,6 +126,22 @@ def read_only():
     assert any("CloudStorage" in d and d.startswith("Write(") for d in worker.AGENT_DENY)
     print("OneDrive read-only guards OK")
 
+    # OneDrive once a day: at REFRESH_HOUR, and a restart doesn't pull again
+    import tempfile
+    from datetime import datetime
+    from pathlib import Path
+    saved = ph.LAST_REFRESH
+    with tempfile.TemporaryDirectory() as d:
+        ph.LAST_REFRESH = Path(d) / "last_refresh"
+        assert ph.refresh_due(datetime(2026, 11, 30, 1)), "never pulled: now"
+        ph.LAST_REFRESH.write_text("2026-11-29")
+        assert not ph.refresh_due(datetime(2026, 11, 30, ph.REFRESH_HOUR - 1, 59)), "not before the hour"
+        assert ph.refresh_due(datetime(2026, 11, 30, ph.REFRESH_HOUR)), "the next day, at the hour"
+        ph.LAST_REFRESH.write_text("2026-11-30")
+        assert not ph.refresh_due(datetime(2026, 11, 30, 23)), "already today (a restart): no second pull"
+    ph.LAST_REFRESH = saved
+    print("once a day OK")
+
 
 if __name__ == "__main__":
     run()
