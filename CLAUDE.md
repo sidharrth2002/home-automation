@@ -74,7 +74,8 @@ common/               shared by every service: env.py (.env, Home Assistant's ad
 logs/                 every service's output, <name>.log, and the supervisor's home.log (git-ignored)
 stack/                supervisor run by ./home: starts, restarts and stops the Mac-side services; publishes sensor.system_health
 music_sync/           audio capture -> beat/tempo analysis -> light show; Spotify now-playing and album palettes
-announce/             speaks `home_say` events with macOS `say`, on the Mac or cast to the TV
+announce/             speaks `home_say` events: on the Mac with `say` (or cast to the TV); on the server with Piper on
+                      the TV, only while the Mac's announce isn't running, and never over something playing (IDLE_APPS)
 core/                 central state service: SQLite (data/core/core.db) + FastAPI on 127.0.0.1:8790; publishes sensor.investments
 skills/home-state/    Claude Code skill (+ stdlib client) other sessions use to read/write core; bin/install-skill
 home_mcp/             the same for Claude Desktop's chat: a stdlib MCP server (stdio) over core with the skill's token
@@ -83,7 +84,9 @@ home_mcp/             the same for Claude Desktop's chat: a stdlib MCP server (s
 investments/          Hargreaves Lansdown client (hl.py, lockout-safe), FT price history (prices.py), Trading 212 (t212.py)
 backlight/            the Bluetooth LED strip behind the cabinet (MELK/ELK-BLEDOM), as light.tv_backlight
 media/                qBittorrent + Jellyfin (compose profile media, LAN-only); `python -m media setup` configures both
-spotify_queue/        Spotify's Up next for the Hub: sensor.spotify_queue/_search; script.spotify_queue (add/skip/search)
+spotify_queue/        Spotify's Up next for the Hub: sensor.spotify_queue/_search; script.spotify_queue (add/skip/search).
+                      Stands in for the Mac's music sync while it's away (common/mac.py): sensor.music_sync_now_playing
+                      from Spotify's player (any device) and the transport buttons (music_sync_command)
 hostwatch/            the Hub's Server card (desktop only): this machine's logs (logs/*.log, docker logs, journalctl) and vitals,
                       as `hostwatch` events, only while a Hub fires `hostwatch_watch` (every 15 s; {hello} = send the backlog)
 photos/               OneDrive photos via Microsoft Graph: picks a few good ones (faces, people, you) for the Hub
@@ -477,6 +480,15 @@ find). Testing takes over the TV screen, so ask first.
 - Help with legitimate use only (own media, public-domain / Creative Commons, Linux images); no piracy indexers or
   automated grabbing (Sonarr/Radarr/Prowlarr against pirate trackers). A VPN (gluetun in front of qBittorrent) is
   offered, not built: it needs the user's provider.
+
+## When the Mac is away (common/mac.py)
+
+- The Mac runs music sync and announce when it's on (HOME_ONLY), reporting them in sensor.system_health_mac. The
+  server stands in while it's away (that sensor stale, or the service not running): spotify_queue publishes
+  now-playing from Spotify's player and handles the transport buttons; announce speaks with Piper on the TV. With
+  the Mac back, both step aside within a minute, so the two never answer the same thing.
+- The sleep timer's start waits up to a minute for the TV in Spotify and reports `starting` meanwhile (the Hub and
+  TV app say "Starting on the TV…"); a cancel or newer start during that wait wins (it crashed on a None timer).
 
 ## Background jobs (task kind `run`, core/jobs.py)
 

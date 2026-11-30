@@ -107,5 +107,49 @@ def run():
     print("sleep timer OK")
 
 
+
+def race():
+    """Tonight's crash: Cancel (or Start again) pressed while a start was still waiting for the TV to show up."""
+    with tempfile.TemporaryDirectory() as d:
+        sl.STATE = Path(d) / "sleep.json"
+        clock, reports = [1000.0], []
+        sp = FakeSpotify(tv=False)  # the TV hasn't appeared in Spotify yet
+
+        async def ha_service(*a):
+            pass
+
+        async def tv_on():
+            return "on"
+
+        async def adb_timer(m):
+            pass
+
+        s = sl.Sleeper(ha_service, tv_on, adb_timer, lambda e, st, a: reports.append((e, st, a)), now=lambda: clock[0], sp=sp)
+        playlists = [{"name": "Night", "uri": "spotify:playlist:1", "image": None}]
+
+        async def scenario():
+            first = asyncio.create_task(s.start("spotify:playlist:1", "", 30, playlists))
+            await asyncio.sleep(0.05)
+            assert reports[-1][1] == "on" and reports[-1][2]["starting"] is True, "the UIs can say 'starting on the TV'"
+            await s.cancel()  # pressed while it waits
+            sp.tv = True
+            await asyncio.wait_for(first, 10)  # used to raise TypeError ('NoneType' object does not support item assignment)
+            assert s.t is None and ("play", "tv1", "spotify:playlist:1") not in sp.calls, "a cancelled start stays cancelled"
+
+            sp.tv = False
+            older = asyncio.create_task(s.start("spotify:playlist:1", "", 30, playlists))
+            await asyncio.sleep(0.05)
+            sp.tv = True
+            await s.start("spotify:playlist:1", "", 45, playlists)  # Start pressed again: this one wins
+            await asyncio.wait_for(older, 10)
+            assert s.t["minutes"] == 45 and sp.calls.count(("play", "tv1", "spotify:playlist:1")) == 1
+            assert reports[-1][2]["starting"] is False
+
+        sl.DEVICE_WAIT_S = 30
+        asyncio.run(scenario())
+    print("sleep timer race OK")
+
+
 if __name__ == "__main__":
     run()
+    race()

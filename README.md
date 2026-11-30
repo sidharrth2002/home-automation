@@ -573,11 +573,11 @@ home                ./home up | down | reload | status | logs
 stack/              the supervisor behind ./home, and the health it reports
 common/             what every service shares: the .env loader and the Home Assistant connection
 music_sync/         audio capture, analysis, light show, now playing
-announce/           the voice: speaks home_say events on the Mac or the TV
+announce/           the voice: speaks home_say events on the Mac, or on the TV (the server's Piper voice)
 backlight/          the Bluetooth LED strip behind the cabinet
 photos/             OneDrive photos: index, judge, pick, show
 sleep/              the music sleep timer (Spotify on the TV, the room winding down, the TV's own timer)
-spotify_queue/      Spotify's Up next for the Hub: the queue, jump to a track, search and add
+spotify_queue/      Spotify's Up next for the Hub (the queue, jump, search and add), and what's playing when the Mac's away
 hostwatch/          the Hub's Server card: this machine's live logs and vitals, sent only while someone's looking
 media/              torrents (qBittorrent) into a library Jellyfin streams to the TV: python -m media setup
 investments/        Hargreaves Lansdown, Trading 212, FT prices, fund exposure, Premium Bonds

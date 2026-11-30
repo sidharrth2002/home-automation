@@ -108,7 +108,8 @@ private fun Running(ctx: Ctx, focus: androidx.compose.ui.focus.FocusRequester?) 
         Column(Modifier.weight(1f)) {
             Kicker("Sleep timer")
             Text(left, style = Hub.text(26.sp, family = Hub.serif))
-            Text("${timer?.str("playlist") ?: "Spotify"} on the TV · fades out at the end", style = Hub.text(11.sp, Hub.ink2),
+            val starting = timer?.str("starting") == "true"
+            Text(if (starting) "Starting on the TV…" else "${timer?.str("playlist") ?: "Spotify"} on the TV · fades out at the end", style = Hub.text(11.sp, Hub.ink2),
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Pressable(onClick = { ctx.act.callService("script", "sleep_timer_extend", data("minutes" to 15)) }, shape = RoundedCornerShape(10.dp),

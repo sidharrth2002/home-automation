@@ -4,7 +4,12 @@ target "mac" (the default) speaks on the Mac. target "tv" renders the same voice
 Home Assistant's /local/ folder under a random name, waits for the TV to finish waking, casts it to the TV, then
 closes the cast player so the TV goes back to where it was. If the TV doesn't come up, it says it on the Mac instead.
 
-Uses macOS's own text to speech (`say`), so it's instant and needs no cloud service. It picks the most natural
+On the server (no `say`), it speaks with Home Assistant's Piper voice (tts.piper, the voice assistant's) on the TV,
+and only while the Mac's own announce service isn't running (sensor.system_health_mac): for target "tv" it waits for
+the TV like the Mac does; for anything else it speaks on the TV only if the TV is idle (its home screen, the Hub app,
+the screensaver), so it never talks over a film. Either way, nothing on the Mac is needed for "Welcome home".
+
+On the Mac it uses macOS's own text to speech (`say`), so it's instant and needs no cloud service. It picks the most natural
 British voice that's installed: the Premium and Enhanced voices (System Settings > Accessibility > Spoken Content >
 System voice > Manage Voices) sound far more human than the built-in compact Daniel. ANNOUNCE_VOICE in .env
 overrides the choice. The voice list is re-read for every announcement, so a newly downloaded voice is used at once. Announcements
@@ -28,6 +33,7 @@ import websockets
 
 from common.env import load_env
 from common.ha import HA
+from common.mac import mac_running
 
 log = logging.getLogger("announce")
 ROOT = Path(__file__).resolve().parent.parent
@@ -41,6 +47,9 @@ TV_WAIT_S = 45  # how long to wait for the TV to wake before giving up and using
 TV_SETTLE_S = 4  # after the TV reports "on", give Cast a moment to be ready
 CAST_PLAYER = "Default Media Receiver"
 EVENT = "home_say"
+PIPER = "tts.piper"  # the server's voice (docker-compose profile voice)
+IDLE_APPS = {"com.google.android.apps.tv.launcherx", "com.google.android.tvlauncher", "com.sid.home",
+             "com.google.android.backdrop", None, ""}  # what the TV shows when nobody's watching anything
 MAX_CHARS = 300
 RATE_RANGE = (90, 300)  # words per minute; say's default is about 175
 # Most natural first. Premium voices are Apple's neural ones; Enhanced are the larger classic voices.
@@ -173,6 +182,45 @@ async def speak_on_tv(ha: HA, data: dict, voices: set[str], default_voice: str, 
         asyncio.get_running_loop().call_later(120, lambda: path.unlink(missing_ok=True))
 
 
+def tv_idle(st: dict) -> bool:
+    """On, but showing the home screen, the Hub app or a screensaver: speaking over it interrupts nothing."""
+    tv = st.get(TV_REMOTE) or {}
+    return tv.get("state") == "on" and (tv.get("attributes") or {}).get("app_id") in IDLE_APPS
+
+
+async def speak_with_piper(ha: HA, data: dict, lock: asyncio.Lock):
+    """The server's way: Piper through Home Assistant, cast to the TV, then the TV's cast player closed again."""
+    text = str(data.get("text") or "").strip()[:MAX_CHARS]
+    if not text:
+        return
+    async with lock:
+        st = await states(ha)
+        if mac_running(st, "announce"):
+            return  # the Mac is here and speaks it in its own voice
+        if data.get("target") == "tv":
+            deadline = time.monotonic() + TV_WAIT_S
+            while not tv_ready({k: v["state"] for k, v in st.items()}):
+                if time.monotonic() > deadline:
+                    return log.warning("the TV didn't come on; not saying it")
+                await asyncio.sleep(1)
+                st = await states(ha)
+            await asyncio.sleep(TV_SETTLE_S)
+        elif not (tv_idle(st) and tv_ready({k: v["state"] for k, v in st.items()})):
+            return log.info("not speaking: the TV is off or playing something, and there's no Mac to say it on")
+        await ha.call(type="call_service", domain="tts", service="speak", target={"entity_id": PIPER},
+                      service_data={"media_player_entity_id": TV_CAST, "message": text, "cache": True})
+        log.info("speaking %d characters on the TV (Piper)", len(text))
+        # let it play (roughly 14 characters a second), then close the cast player we opened, if it's still ours
+        await asyncio.sleep(3 + len(text) / 14)
+        for _ in range(20):
+            cast = (await states(ha)).get(TV_CAST, {})
+            if cast.get("state") != "playing":
+                break
+            await asyncio.sleep(1)
+        if cast.get("attributes", {}).get("app_name") == CAST_PLAYER:
+            await ha.call(type="call_service", domain="media_player", service="turn_off", target={"entity_id": TV_CAST})
+
+
 def clean_old_audio(max_age_s=600):
     for f in out_dir().glob("*.wav") if out_dir().exists() else []:
         if time.time() - f.stat().st_mtime > max_age_s:
@@ -189,14 +237,14 @@ async def listen(ha: HA, lock: asyncio.Lock):
     async for event in ha.events():
         if event.get("event_type") != EVENT:
             continue
+        data = event.get("data") or {}
+        if not shutil.which("say"):  # the server: Piper on the TV, unless the Mac is here to say it
+            asyncio.create_task(speak_with_piper(ha, data, lock))
+            continue
         voices = installed_voices()  # cheap, and picks up a voice downloaded since the service started
         default_voice = pick_voice(voices)
-        data = event.get("data") or {}
         cmd = command(data, voices, default_voice)
         if not cmd:
-            continue
-        if not voices:
-            log.warning("asked to speak, but this machine has no `say` command")
             continue
         if data.get("target") == "tv":
             log.info("speaking %d characters on the TV", len(cmd[-1]))
