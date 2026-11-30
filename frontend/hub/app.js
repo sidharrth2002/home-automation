@@ -192,6 +192,7 @@ function renderAll(force = false) {
   }
   ambient();
   tick();
+  jobHead(); // an open job panel keeps up with its status
 }
 
 // header chips
@@ -1136,18 +1137,85 @@ function bondsTile() {
 }
 
 // Background tasks under the health tiles: what's running, and what finished in the last day.
+// Background tasks and jobs: the latest few, running ones first; each opens its panel with the live log (openJob)
+const TASK_LVL = { running: "ok", queued: "idle", done: "ok", failed: "bad", cancelled: "idle" };
+const taskWhen = (t) => t.status === "running" ? `${Math.round((t.progress ?? 0) * 100)}% · ${esc(t.message ?? "working")}`
+  : t.status === "queued" ? "Queued" : `${t.status[0].toUpperCase()}${t.status.slice(1)} ${ago(Date.now() - Date.parse(t.finished_at ?? t.created_at))}`;
 function taskList() {
-  const day = Date.now() - 86_400_000;
-  const rows = (at(TASKS, "recent") ?? []).filter((t) => t.status === "running" || t.status === "queued"
-    || Date.parse(t.finished_at ?? t.created_at) > day).slice(0, 5);
+  const recent = at(TASKS, "recent") ?? [];
+  const live = recent.filter((t) => t.status === "running" || t.status === "queued");
+  const rows = [...live, ...recent.filter((t) => !live.includes(t) && Date.parse(t.finished_at ?? t.created_at) > Date.now() - 3 * 86_400_000)].slice(0, 8);
   if (!rows.length) return "";
-  const lvl = { running: "ok", queued: "idle", done: "ok", failed: "bad", cancelled: "idle" };
-  return `<div class="tasks"><span class="label">Background tasks</span>${rows.map((t) => {
-    const when = t.status === "running" ? `${Math.round((t.progress ?? 0) * 100)}% · ${esc(t.message ?? "working")}`
-      : t.status === "queued" ? "Queued" : `${t.status[0].toUpperCase()}${t.status.slice(1)} ${ago(Date.now() - Date.parse(t.finished_at))}`;
-    return `<div class="task ${lvl[t.status] ?? "idle"} ${t.status}"><i class="tdot"></i><b>${esc(t.title)}</b><span>${when}</span></div>`;
-  }).join("")}</div>`;
+  return `<div class="tasks"><span class="label">Background tasks · tap one for its log</span>${rows.map((t) =>
+    `<button class="task ${TASK_LVL[t.status] ?? "idle"} ${t.status}" data-act="job" data-v="${t.id}"><i class="tdot"></i><b>${esc(t.title)}</b><span>${taskWhen(t)}</span></button>`).join("")}</div>`;
 }
+
+// One job's panel: what it is, how it went, and its output, live while it runs. The output comes from the server's
+// hostwatch, which follows data/tasks/<id>/output.log while this panel asks (every 15 s), through Home Assistant.
+let JOB = null; // {id, lines, unsub, timer, missing}
+const JOB_SHOW = 800;
+const clock = (iso) => iso ? new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false }) : "";
+function jobHead() {
+  const dlg = $("#job");
+  if (!JOB || !dlg?.open) return;
+  const t = (at(TASKS, "recent") ?? []).find((x) => x.id === JOB.id) ?? { id: JOB.id, title: `Job ${JOB.id}`, status: "unknown" };
+  const took = t.started_at && t.finished_at ? Math.round((Date.parse(t.finished_at) - Date.parse(t.started_at)) / 1000) : null;
+  const r = t.result ?? {};
+  dlg.querySelector(".job-head").innerHTML = `
+    <span class="ev-cal job-${TASK_LVL[t.status] ?? "idle"}"><i></i>${esc(t.status)} · ${esc(t.kind ?? "job")} · #${t.id}</span>
+    <h3>${esc(t.title)}</h3>
+    <p class="job-meta">${[t.created_by && `By ${esc(t.created_by)}`, t.started_at && `started ${clock(t.started_at)}`,
+      took != null ? `took ${took < 120 ? `${took} s` : `${Math.round(took / 60)} min`}` : t.status === "running" ? taskWhen(t) : ""].filter(Boolean).join(" · ")}</p>
+    ${t.error ? `<pre class="job-err">${esc(String(t.error).slice(-1200))}</pre>` : ""}
+    ${r.files?.length ? `<p class="job-meta">Wrote ${r.files.map((f) => `<code>${esc(f)}</code>`).join(" ")}</p>` : ""}`;
+}
+function jobLines(lines, replace) {
+  const log = $("#job .job-log");
+  if (!log) return;
+  if (replace) { JOB.lines = []; log.innerHTML = ""; }
+  JOB.lines.push(...lines);
+  const end = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+  log.querySelector(".srv-empty")?.remove();
+  log.insertAdjacentHTML("beforeend", lines.map(([t, , lvl, text]) =>
+    `<div class="ll ${lvl}"><time>${srvTime(t)}</time><span>${esc(text)}</span></div>`).join(""));
+  while (log.childElementCount > JOB_SHOW) log.firstElementChild.remove();
+  if (!log.childElementCount) log.innerHTML = `<p class="srv-empty">${JOB.missing ? "No output yet." : "Nothing printed yet."}</p>`;
+  if (end || replace) log.scrollTop = log.scrollHeight;
+}
+async function openJob(id) {
+  closeJob();
+  const dlg = $("#job");
+  JOB = { id, lines: [], unsub: null, timer: null, missing: false };
+  dlg.innerHTML = `<form method="dialog" class="ev-close"><button aria-label="Close">×</button></form>
+    <div class="job-head"></div><div class="job-log srv-log" role="log"><p class="srv-empty">Fetching the log…</p></div>`;
+  dlg.showModal();
+  jobHead();
+  if (DEMO) return jobLines(demoJobLog(id), true);
+  try {
+    JOB.unsub = await conn.subscribeEvents((ev) => {
+      const d = ev.data ?? {};
+      if (!JOB || d.job !== JOB.id) return;
+      JOB.missing = !!d.missing;
+      jobLines(d.lines ?? [], !!d.backlog);
+    }, "hostwatch");
+  } catch { /* not an admin: the ask below says so */ }
+  const ask = (hello) => conn.connected && conn.sendMessagePromise({ type: "fire_event", event_type: "hostwatch_watch", event_data: { job: id, hello } })
+    .catch(() => { const l = $("#job .job-log"); if (l) l.innerHTML = `<p class="srv-empty">Can't read the log from here (it needs an admin login).</p>`; });
+  ask(true);
+  JOB.timer = setInterval(() => ask(false), 15_000);
+}
+function closeJob() {
+  if (!JOB) return;
+  clearInterval(JOB.timer);
+  JOB.unsub?.();
+  JOB = null;
+}
+$("#job")?.addEventListener("close", closeJob); // the × or Escape: stop asking for the log
+const demoJobLog = (id) => {
+  const t0 = Date.now() / 1000 - 120;
+  return ["checking 3 shops", "argos: not yet", "currys: not yet", "game: in stock (£479)", "NOTIFY[ps5]: PS5 in stock at Game",
+    "notified the phone", "wrote results.csv"].map((m, i) => [t0 + i * 3, "job", m.startsWith("game") ? "warn" : "info", m]);
+};
 
 section("#foot", () => [], () => `
   <div><span class="svc"><span class="dot ${conn?.connected ? "ok" : "bad"}" id="conn-dot"></span><span id="conn-label">${conn?.connected ? "Live" : "Connecting…"}</span></span>
@@ -1262,6 +1330,7 @@ document.addEventListener("click", (ev) => {
   if (act === "tv-power") return call("media_player", is(TV, "on") ? "turn_off" : "turn_on", { entity_id: TV });
   if (act === "tv-mute") return call("media_player", "volume_mute", { entity_id: TV, is_volume_muted: !at(TV, "is_volume_muted") });
   if (act === "tv-app") { toast(`Opening ${el.dataset.name}…`); return call("media_player", "play_media", { entity_id: TV, media_type: "app", media_id: v }); }
+  if (act === "job") return openJob(Number(v));
   if (act === "holding") {
     openHolding = { sedol: v, range: "1Y" };
     const dlg = $("#holding");

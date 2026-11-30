@@ -435,7 +435,9 @@ details.tune .slider { flex: 1; }
 .health-pill.bad i, .tile.bad .tdot { background: #ff6b7d; box-shadow: 0 0 10px rgba(255,107,125,.8); }
 .tasks { display: grid; gap: 6px; margin-top: 16px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.07); }
 .tasks .label { margin-bottom: 4px; }
-.task { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: 13px; }
+.task { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: 13px;
+  width: 100%; text-align: left; color: inherit; padding: 6px 8px; margin: 0 -8px; border-radius: 10px; cursor: pointer; transition: background .2s; }
+.task:hover, .task:focus-visible { background: rgba(255,255,255,.05); }
 .task b { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .task span { color: var(--ink-2); font-size: 12px; white-space: nowrap; }
 .task.idle .tdot { background: rgba(255,255,255,.3); box-shadow: none; }
@@ -944,3 +946,18 @@ dialog.event h3 { margin: 10px 40px 20px 0; font: 400 32px/1.08 var(--serif); le
 .srv-jump[hidden] { display: none; }
 .tv-mode .server-card, .ambient-mode .server-card, .paged .server-card { display: none; } /* a desk-sized screen's card */
 @media (max-width: 1100px) { .srv-vitals { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* a background job's panel (app.js: openJob): its status, then its output, live while it runs */
+dialog.event.job-dlg { width: min(760px, calc(100vw - 32px)); max-height: min(88vh, 900px); display: none; flex-direction: column; gap: 12px; }
+dialog.event.job-dlg[open] { display: flex; }
+.job-dlg h3 { margin-bottom: 6px; }
+.job-meta { margin: 0; color: var(--ink-2); font-size: 13px; overflow-wrap: anywhere; }
+.job-meta code { font: 12px var(--mono); color: var(--ink); background: rgba(255,255,255,.06); padding: 1px 6px; border-radius: 6px; }
+.job-err { margin: 0; max-height: 140px; overflow: auto; padding: 10px 12px; border-radius: 12px; white-space: pre-wrap;
+  font: 12px/1.5 var(--mono); color: #ffb3bd; background: rgba(255,107,125,.08); border: 1px solid rgba(255,107,125,.25); }
+.job-dlg .ev-cal i { background: var(--ink-3); box-shadow: none; }
+.job-dlg .job-ok i { background: #5ee6a8; box-shadow: 0 0 10px rgba(94,230,168,.8); }
+.job-dlg .job-bad i { background: #ff6b7d; box-shadow: 0 0 10px rgba(255,107,125,.8); }
+.job-log { height: min(50vh, 460px); flex: none; }
+.job-log .ll { grid-template-columns: 62px minmax(0, 1fr); }
+@media (max-width: 720px) { .job-log { height: 52vh; } .job-log .ll { grid-template-columns: 50px minmax(0, 1fr); padding: 2px 12px; } }

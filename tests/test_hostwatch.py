@@ -52,6 +52,32 @@ def run():
     for i in range(1000):
         f.add([i, "a", "info", str(i)])
     assert len(f.backlog()) == BACKLOG and f.backlog()[-1][3] == "999"
+    # a job's log for the Hub's panel: the end of it on open, then only what's new; only that job's own folder
+    import tempfile
+    from pathlib import Path
+    import hostwatch.__main__ as hw
+    with tempfile.TemporaryDirectory() as d:
+        hw.TASKS = Path(d)
+        j = hw.JobLog("7")
+        assert j.read(True) == ([], True), "no output yet"
+        (Path(d) / "7").mkdir()
+        log = Path(d) / "7" / "output.log"
+        log.write_text("checking shop\nnot yet\n")
+        lines, missing = j.read(True)
+        assert not missing and [l[3] for l in lines] == ["checking shop", "not yet"] and lines[0][1] == "job"
+        assert j.read(False) == ([], False)
+        with log.open("a") as f:
+            f.write("ERROR timeout\n")
+        lines, _ = j.read(False)
+        assert [l[3] for l in lines] == ["ERROR timeout"] and lines[0][2] == "error"
+        log.write_text("x" * (hw.JOB_BACKLOG_BYTES + 50) + "\nlast line\n")
+        lines, _ = j.read(True)
+        assert [l[3] for l in lines] == ["last line"], "a long log: its end, from a whole line"
+        try:
+            hw.JobLog("../../etc")
+            raise AssertionError("a path got through")
+        except ValueError:
+            pass
     print("hostwatch ok")
 
 

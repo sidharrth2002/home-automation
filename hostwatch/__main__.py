@@ -8,6 +8,9 @@ WATCH_FOR_S after the last one this fires `hostwatch` events {host, os, vitals, 
 through Home Assistant, so the tab works wherever the Hub does (Home Assistant's login, no ports of its own).
 Both event types are kept out of the recorder (configuration.yaml), so they never reach the database.
 
+It also follows one background job's output (data/tasks/<id>/output.log, core/jobs.py) for the Hub's job panel:
+`hostwatch_watch` {job: <id>} gets `hostwatch` events {job, lines, backlog?, missing?}, on the same terms.
+
 Lines are [t, source, level, text]: tokens, passwords and long keys are masked before they leave. Run by ./home up.
 """
 import asyncio
@@ -40,6 +43,8 @@ BACKLOG = 300
 MAX_LEN = 400  # characters per line
 SEED = 40  # lines read back from each source at start, so the tab isn't empty
 SKIP_FILES = {"hostwatch.log"}  # its own: no echo
+TASKS = ROOT / "data" / "tasks"  # background jobs' folders (core/worker.py)
+JOB_BACKLOG_BYTES = 96_000  # a job's log, from its end, when its panel opens
 
 # ── what a line looks like on the way out ───────────────────────
 _SECRETS = [
@@ -87,6 +92,36 @@ def make_line(source: str, text: str, *, t: float | None = None, lvl: str | None
     now = time.time()
     return [round(t if t is not None else stamp_of(text, now), 3), source, lvl or level_of(text),
             redact(text)[:MAX_LEN]]
+
+
+class JobLog:
+    """One job's output.log: the end of it when a panel opens, then what's added."""
+
+    def __init__(self, job_id: int):
+        self.path = TASKS / str(int(job_id)) / "output.log"  # int(): only ever a job's own folder
+        self.pos = 0
+
+    def read(self, backlog: bool) -> tuple[list, bool]:
+        """(lines, missing). With backlog, the last JOB_BACKLOG_BYTES; otherwise only what's new since last time."""
+        try:
+            size = self.path.stat().st_size
+        except OSError:
+            return [], True
+        if backlog:
+            self.pos = max(0, size - JOB_BACKLOG_BYTES)
+        if size < self.pos:  # rewritten (a re-run): from the top
+            self.pos = 0
+        if size == self.pos:
+            return [], False
+        with self.path.open("rb") as f:
+            f.seek(self.pos)
+            chunk = f.read(min(size - self.pos, 256_000))
+        self.pos += len(chunk)
+        text = chunk.decode("utf-8", "replace")
+        if backlog and self.pos - len(chunk) > 0:
+            text = text.split("\n", 1)[-1]  # started mid-line
+        now = time.time()
+        return [make_line("job", l, t=now) for l in text.splitlines() if l.strip()], False
 
 
 class Feed:
@@ -305,10 +340,20 @@ async def main():
                                            journal_line))
     vitals.cpu_pct()  # the first reading only sets the baseline
     state = {"until": 0.0, "hello": False}
+    jobs: dict[int, dict] = {}  # job id -> {"until", "hello", "log": JobLog}
 
     async def listen(ha: HA):
         async for event in ha.events():
-            if event.get("event_type") == WATCH:
+            if event.get("event_type") == WATCH and (event.get("data") or {}).get("job") is not None:
+                try:
+                    jid = int(event["data"]["job"])
+                except (TypeError, ValueError):
+                    continue
+                j = jobs.setdefault(jid, {"until": 0.0, "hello": True, "log": JobLog(jid)})
+                j["until"] = time.time() + WATCH_FOR_S
+                if event["data"].get("hello"):
+                    j["hello"] = True
+            elif event.get("event_type") == WATCH:
                 was = time.time() < state["until"]
                 state["until"] = time.time() + WATCH_FOR_S
                 if (event.get("data") or {}).get("hello") or not was:
@@ -318,6 +363,15 @@ async def main():
         last_vitals, v = 0.0, {}
         while True:
             await asyncio.sleep(SEND_EVERY_S)
+            for jid, j in list(jobs.items()):  # job panels open in a Hub
+                if time.time() > j["until"]:
+                    del jobs[jid]
+                    continue
+                hello, j["hello"] = j["hello"], False
+                lines, missing = await asyncio.to_thread(j["log"].read, hello)
+                if lines or hello:
+                    await ha.call(type="fire_event", event_type=EVENT, event_data={
+                        "host": vitals.host, "job": jid, "lines": lines, "backlog": hello, "missing": missing})
             if time.time() > state["until"]:
                 feed.take()  # nobody watching: the buffer keeps them for the backlog
                 continue
