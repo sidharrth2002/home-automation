@@ -9,6 +9,7 @@
 #   ./home logs [music_sync|presence|investments|widget|announce|backlight|home_button|home]
 set -euo pipefail
 cd "$(dirname "$0")"
+mkdir -p logs  # every service's output (stack/), and the supervisor's own in logs/home.log
 
 PIDFILE=.home.pid
 PY=.venv/bin/python
@@ -60,7 +61,7 @@ up() {
   start_docker
   stop_strays
   # Own session, so `down` can signal the supervisor and nothing else; it stops its children itself.
-  nohup "$PY" -c 'import os, runpy; os.setsid(); runpy.run_module("stack", run_name="__main__")' >> home.log 2>&1 &
+  nohup "$PY" -c 'import os, runpy; os.setsid(); runpy.run_module("stack", run_name="__main__")' >> logs/home.log 2>&1 &
   echo $! > $PIDFILE
   sleep 1
   status
@@ -93,7 +94,7 @@ reload() {
     for _ in {1..20}; do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
   fi
   stop_strays
-  nohup "$PY" -c 'import os, runpy; os.setsid(); runpy.run_module("stack", run_name="__main__")' >> home.log 2>&1 &
+  nohup "$PY" -c 'import os, runpy; os.setsid(); runpy.run_module("stack", run_name="__main__")' >> logs/home.log 2>&1 &
   echo $! > $PIDFILE
   sleep 1
   status
@@ -118,6 +119,6 @@ case "${1:-status}" in
   restart) down; up ;;
   reload) reload ;;
   status) status ;;
-  logs) tail -f "${2:-home}.log" ;;
+  logs) tail -f "logs/${2:-home}.log" ;;
   *) sed -n '2,9p' "$0"; exit 1 ;;
 esac

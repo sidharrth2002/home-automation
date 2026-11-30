@@ -22,6 +22,7 @@ from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from core import client as core
+from common.env import ha_http
 
 log = logging.getLogger("investments.premium_bonds")
 ENDPOINT = "https://www.nsandi.com/premium-bonds-have-i-won-ajax"
@@ -148,7 +149,7 @@ def load() -> dict:
 
 def notify(title: str, message: str):
     """A Home Assistant notification: shows in HA and the app, makes no sound in the room."""
-    req = urllib.request.Request(f"{os.environ.get('HA_HTTP', 'http://localhost:8123')}/api/services/"
+    req = urllib.request.Request(f"{ha_http()}/api/services/"
                                  "persistent_notification/create", method="POST",
                                  data=json.dumps({"title": title, "message": message,
                                                   "notification_id": "premium_bonds"}).encode(),
@@ -229,7 +230,7 @@ def check(today: date | None = None, ask=ask, notify=notify) -> dict:
 
 
 if __name__ == "__main__":
-    from music_sync.service import load_env
+    from common.env import load_env
     load_env()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     print(check())

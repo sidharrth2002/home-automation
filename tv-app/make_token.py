@@ -12,12 +12,12 @@ from pathlib import Path
 import websockets
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from music_sync.service import load_env  # noqa: E402
+from common.env import ha_http, load_env  # noqa: E402
 
 
 async def main():
     load_env()
-    url = os.environ.get("HA_HTTP", "http://localhost:8123").replace("http", "ws", 1) + "/api/websocket"
+    url = ha_http().replace("http", "ws", 1) + "/api/websocket"
     async with websockets.connect(url) as ws:
         await ws.recv()
         await ws.send(json.dumps({"type": "auth", "access_token": os.environ["TOKEN"]}))

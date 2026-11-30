@@ -23,7 +23,7 @@ from pathlib import Path
 
 import telemetry
 
-from music_sync.service import load_env
+from common.env import load_env
 
 from . import client
 

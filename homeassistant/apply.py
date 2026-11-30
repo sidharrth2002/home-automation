@@ -11,7 +11,8 @@ import shutil
 import urllib.request
 from pathlib import Path
 
-from music_sync.service import HA, HA_HTTP, load_env
+from common.env import ha_http, load_env
+from common.ha import HA
 
 ROOT = Path(__file__).resolve().parent
 DASHBOARD = "home-hub"
@@ -44,7 +45,7 @@ def deploy_hub():
 
 
 def rest(token, path, body=None, method="POST"):
-    req = urllib.request.Request(f"{HA_HTTP}{path}", method=method,
+    req = urllib.request.Request(f"{ha_http()}{path}", method=method,
                                  data=None if body is None else json.dumps(body).encode(),
                                  headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=10) as r:
@@ -191,7 +192,7 @@ async def main():
                       icon="mdi:home-variant", show_in_sidebar=True, require_admin=False, mode="storage")
     await ha.call(type="lovelace/config/save", url_path=DASHBOARD,
                   config=json.loads((ROOT / "dashboards" / "home.json").read_text()))
-    print(f"dashboard: {HA_HTTP}/{DASHBOARD}/home")
+    print(f"dashboard: {ha_http()}/{DASHBOARD}/home")
 
     version = deploy_hub()
     if HUB_DASH not in existing:
@@ -200,7 +201,7 @@ async def main():
     # A "Webpage" dashboard: HA renders the page full-bleed in its own frame, same origin as the login.
     await ha.call(type="lovelace/config/save", url_path=HUB_DASH,
                   config={"strategy": {"type": "iframe", "url": f"/local/{HUB}/hub.html?v={version}"}})
-    print(f"hub: {HA_HTTP}/{HUB_DASH}  (or full-screen: {HA_HTTP}/local/{HUB}/index.html)")
+    print(f"hub: {ha_http()}/{HUB_DASH}  (or full-screen: {ha_http()}/local/{HUB}/index.html)")
     pump.cancel()
     await ha.ws.close()
 

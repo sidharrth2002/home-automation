@@ -34,6 +34,7 @@ import urllib.request
 import telemetry
 from datetime import datetime, timezone
 from pathlib import Path
+from common.env import load_env, ha_http
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data" / "widget"
@@ -41,7 +42,6 @@ KEY_FILE = DATA / "key"
 OUT_DIR = ROOT / "homeassistant" / "config" / "www" / "widget"
 TEMPLATE = Path(__file__).resolve().parent / "home.js"
 INSTALLED = DATA / "Home.js"
-HA_HTTP = os.environ.get("HA_HTTP", "http://localhost:8123")
 EVERY_S = 20
 
 # What the widget may know about. Adding an entity here is how it ends up on a lock screen, so keep it short.
@@ -55,13 +55,6 @@ TV, HOME, WEATHER, HEALTH = "media_player.smart_tv_pro", "binary_sensor.someone_
 SLEEP = "sensor.sleep_timer"
 
 
-def load_env():
-    path = ROOT / ".env"
-    if path.exists():
-        for line in path.read_text().splitlines():
-            if "=" in line and not line.lstrip().startswith("#"):
-                k, v = line.split("=", 1)
-                os.environ.setdefault(k.strip(), v.strip().strip("'\""))
 
 
 def key() -> str:
@@ -200,7 +193,7 @@ def action_bases() -> list[str]:
 
 
 def fetch_states():
-    req = urllib.request.Request(f"{HA_HTTP}/api/states", headers={"Authorization": f"Bearer {os.environ['TOKEN']}"})
+    req = urllib.request.Request(f"{ha_http()}/api/states", headers={"Authorization": f"Bearer {os.environ['TOKEN']}"})
     with urllib.request.urlopen(req, timeout=10) as r:
         return json.loads(r.read())
 

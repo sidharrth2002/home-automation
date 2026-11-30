@@ -4,11 +4,9 @@ homeassistant/config/
 .music_sync_saved_state.json
 .DS_Store
 __pycache__/
-music_sync.log
 data/
-presence.log
+logs/
 .home.pid
-home.log
 *.log
 
 # Android TV app build output

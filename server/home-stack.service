@@ -14,8 +14,8 @@ KillMode=mixed
 TimeoutStopSec=30
 Restart=always
 RestartSec=5
-StandardOutput=append:@DIR@/home.log
-StandardError=append:@DIR@/home.log
+StandardOutput=append:@DIR@/logs/home.log
+StandardError=append:@DIR@/logs/home.log
 
 [Install]
 WantedBy=multi-user.target

@@ -570,6 +570,7 @@ I edit these rather than using the UI so the repo stays the source of truth.
 ```
 home                ./home up | down | reload | status | logs
 stack/              the supervisor behind ./home, and the health it reports
+common/             what every service shares: the .env loader and the Home Assistant connection
 music_sync/         audio capture, analysis, light show, now playing
 announce/           the voice: speaks home_say events on the Mac or the TV
 backlight/          the Bluetooth LED strip behind the cabinet

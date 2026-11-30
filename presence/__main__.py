@@ -23,7 +23,7 @@ import time
 import telemetry
 
 from core import client as core
-from music_sync.service import load_env
+from common.env import load_env
 
 log = logging.getLogger("presence")
 SENSOR = "binary_sensor.someone_home"

@@ -21,7 +21,8 @@ import telemetry
 import websockets
 
 from core import client as core
-from music_sync.service import HA, load_env
+from common.env import load_env
+from common.ha import HA
 from sleep import spotify
 
 log = logging.getLogger("spotify_queue")

@@ -16,6 +16,7 @@ from datetime import date
 
 from . import exposure, finance, live, portfolio, tasks
 from .db import DB, NotFound
+from common.env import ha_http
 
 log = logging.getLogger("core.publish")
 REPUBLISH_S = 300
@@ -23,7 +24,7 @@ DEBOUNCE_S = 0.5
 
 
 def post_state(entity: str, state, attrs: dict):
-    url = os.environ.get("HA_HTTP", "http://localhost:8123")
+    url = ha_http()
     req = urllib.request.Request(f"{url}/api/states/{entity}", method="POST",
                                  data=json.dumps({"state": state, "attributes": attrs}).encode(),
                                  headers={"Authorization": f"Bearer {os.environ['TOKEN']}",

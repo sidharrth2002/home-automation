@@ -32,6 +32,7 @@ from core import client as core
 from .hl import DATA, HL, Credentials, Halted, NotSent, halted_reason, recovered, save_json, take_retry, _halt
 from .prices import Prices, compact
 from . import t212 as t212mod
+from common.env import load_env
 
 log = logging.getLogger("investments")
 ROOT = Path(__file__).resolve().parent.parent
@@ -81,13 +82,6 @@ if sys.platform != "darwin":
     keyring.set_keyring(FileKeyring())
 
 
-def load_env():
-    path = ROOT / ".env"
-    if path.exists():
-        for line in path.read_text().splitlines():
-            if "=" in line and not line.lstrip().startswith("#"):
-                k, v = line.split("=", 1)
-                os.environ.setdefault(k.strip(), v.strip().strip("'\""))
 
 
 def configured():
