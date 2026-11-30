@@ -504,7 +504,8 @@ find). Testing takes over the TV screen, so ask first.
   and `agent` tasks are only offered by a worker that has Claude Code. Output in output.log; GET
   /v1/tasks/<id>/files[/path] serves the folder (confined to it; tests/test_core.py tries to escape).
 - Containers can reach the LAN (the core and HA need their tokens); keep that in mind before widening anything.
-- The Hub's health card lists the last 8 tasks (running first; `sensor.core_tasks`); tapping one opens its panel
+- The Hub's health card lists the last 8 tasks (running first; `sensor.core_tasks`, tasks.summary: scheduled runs
+  hidden unless running or failed, except the latest run of each user-scheduled `run` job); tapping one opens its panel
   (app.js openJob): status, times, error, files, and its output.log live, which hostwatch streams on request
   (`hostwatch_watch` {job, hello?} -> `hostwatch` {job, lines, backlog?, missing?}; JobLog reads data/tasks/<int>/).
 - Notifications: a job prints `NOTIFY: msg` or `NOTIFY[key]: msg`; the worker (notify_phone) fires HA's

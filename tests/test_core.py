@@ -227,6 +227,12 @@ def test_tasks(tmp: Path):
     assert tasks.run_due(db) == 0, "the previous one is still queued"
     s = tasks.summary(db)
     assert s["counts"]["failed"] == 1 and all(x["title"] != "Tick" or x["status"] != "queued" for x in s["recent"])
+    # a user's scheduled job (kind run): its latest run shows, done or not; earlier ones don't
+    for _ in range(3):
+        t = tasks.create(db, "run", "PS5 stock", {"script": "x"}, by="schedule:ps5")
+        db.conn.execute("UPDATE tasks SET status='done', finished_at=created_at WHERE id=?", (t["id"],))
+    shown = [x["id"] for x in tasks.summary(db)["recent"] if x["title"] == "PS5 stock"]
+    assert shown == [t["id"]], f"the latest PS5 check, and only that: {shown}"
     print("tasks OK")
 
 
