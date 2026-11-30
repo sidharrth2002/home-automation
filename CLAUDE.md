@@ -505,7 +505,9 @@ find). Testing takes over the TV screen, so ask first.
 
 - Push notifications through the Home Assistant app (`notify.mobile_app_sidharrths_iphone`), for things that need Sid:
   a server service not running (5 min), the server's supervisor silent (5 min), disk < 10 %, `temp_c` >= 85,
-  `mem_free_pct` < 5, `strip_connected` false (10 min), investments paused. One per problem (`tag` = the trigger id
+  `mem_free_pct` < 5, `strip_connected` false (10 min), investments paused, `tv_adb` false for 15 min while the TV
+  is on (Android turns wireless debugging off whenever the TV's Wi-Fi drops, e.g. a router restart; only the TV's
+  settings turn it back on). One per problem (`tag` = the trigger id
   without `_ok`); its `_ok` trigger sends `clear_notification` with the same tag, so it quietly goes away; passive
   (silent) 22:00-08:00; tapping opens the Hub's Devices page. Not watched: Home Assistant itself down (it's the
   sender), and the Mac (it sleeps).

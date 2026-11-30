@@ -166,6 +166,15 @@ def vitals() -> dict:
         out["mem_free_pct"] = round(avail / total * 100, 1)
     except (OSError, KeyError, ValueError):
         pass
+    # the TV's debug connection (the Home button watchdog and the sleep timer's backup use it): Android switches it off
+    # whenever the TV's Wi-Fi drops, and only the TV's own settings turn it back on, so say when it's gone
+    tv, adb = os.environ.get("TV_HOST"), shutil.which("adb")
+    if tv and adb and platform.system() == "Linux":
+        try:
+            said = subprocess.run([adb, "connect", tv], capture_output=True, text=True, timeout=8).stdout
+            out["tv_adb"] = "connected" in said  # "connected to" or "already connected to"
+        except (OSError, subprocess.SubprocessError):
+            out["tv_adb"] = False
     prefix = os.environ.get("BACKLIGHT_NAME")
     if prefix and shutil.which("bluetoothctl"):
         try:

@@ -1,37 +1,134 @@
 {
   "id": "home_alerts",
   "alias": "Home alerts: tell the phone when something needs a look",
-  "description": "Calm push notifications to the iPhone (the Home Assistant app) for problems that need Sid, only once they've lasted: a service on the server down, the server's services silent, its disk nearly full, running hot or out of memory, the cabinet strip's Bluetooth link gone, investments paused. One notification per problem (its tag); a repeat replaces it, and when the problem clears the notification quietly goes away. Silent (passive) between 22:00 and 08:00. Tapping opens the Hub.",
+  "description": "Calm push notifications to the iPhone (the Home Assistant app) for problems that need Sid, only once they've lasted: a service on the server down, the server's services silent, its disk nearly full, running hot or out of memory, the cabinet strip's Bluetooth link gone, investments paused, the TV's debugging switched off (Android does that when its Wi-Fi drops). One notification per problem (its tag); a repeat replaces it, and when the problem clears the notification quietly goes away. Silent (passive) between 22:00 and 08:00. Tapping opens the Hub.",
   "mode": "queued",
   "triggers": [
-    {"trigger": "template", "id": "service_down", "for": {"minutes": 5},
-     "value_template": "{{ (state_attr('sensor.system_health', 'services') or {}).values() | rejectattr('state', 'eq', 'running') | list | count > 0 }}"},
-    {"trigger": "template", "id": "service_down_ok", "for": {"minutes": 1},
-     "value_template": "{{ (state_attr('sensor.system_health', 'services') or {}).values() | rejectattr('state', 'eq', 'running') | list | count == 0 }}"},
-    {"trigger": "template", "id": "silent", "for": {"minutes": 3},
-     "value_template": "{% set u = state_attr('sensor.system_health', 'updated') %}{{ u is none or (now() - as_datetime(u)).total_seconds() > 300 }}"},
-    {"trigger": "template", "id": "silent_ok",
-     "value_template": "{% set u = state_attr('sensor.system_health', 'updated') %}{{ u is not none and (now() - as_datetime(u)).total_seconds() < 180 }}"},
-    {"trigger": "template", "id": "disk", "for": {"minutes": 10},
-     "value_template": "{{ (state_attr('sensor.system_health', 'host') or {}).get('disk_free_pct', 100) < 10 }}"},
-    {"trigger": "template", "id": "disk_ok", "for": {"minutes": 1},
-     "value_template": "{{ (state_attr('sensor.system_health', 'host') or {}).get('disk_free_pct', 100) >= 12 }}"},
-    {"trigger": "template", "id": "hot", "for": {"minutes": 10},
-     "value_template": "{{ (state_attr('sensor.system_health', 'host') or {}).get('temp_c', 0) >= 85 }}"},
-    {"trigger": "template", "id": "hot_ok", "for": {"minutes": 5},
-     "value_template": "{{ (state_attr('sensor.system_health', 'host') or {}).get('temp_c', 0) < 80 }}"},
-    {"trigger": "template", "id": "memory", "for": {"minutes": 10},
-     "value_template": "{{ (state_attr('sensor.system_health', 'host') or {}).get('mem_free_pct', 100) < 5 }}"},
-    {"trigger": "template", "id": "memory_ok", "for": {"minutes": 5},
-     "value_template": "{{ (state_attr('sensor.system_health', 'host') or {}).get('mem_free_pct', 100) >= 10 }}"},
-    {"trigger": "template", "id": "strip", "for": {"minutes": 10},
-     "value_template": "{{ (state_attr('sensor.system_health', 'host') or {}).get('strip_connected') == false }}"},
-    {"trigger": "template", "id": "strip_ok", "for": {"minutes": 1},
-     "value_template": "{{ (state_attr('sensor.system_health', 'host') or {}).get('strip_connected') == true }}"},
-    {"trigger": "template", "id": "investments", "for": {"minutes": 1},
-     "value_template": "{{ is_state_attr('sensor.investments', 'status', 'paused') or is_state_attr('sensor.trading212', 'status', 'paused') }}"},
-    {"trigger": "template", "id": "investments_ok", "for": {"minutes": 1},
-     "value_template": "{{ not is_state_attr('sensor.investments', 'status', 'paused') and not is_state_attr('sensor.trading212', 'status', 'paused') }}"}
+    {
+      "trigger": "template",
+      "id": "service_down",
+      "for": {
+        "minutes": 5
+      },
+      "value_template": "{{ (state_attr('sensor.system_health', 'services') or {}).values() | rejectattr('state', 'eq', 'running') | list | count > 0 }}"
+    },
+    {
+      "trigger": "template",
+      "id": "service_down_ok",
+      "for": {
+        "minutes": 1
+      },
+      "value_template": "{{ (state_attr('sensor.system_health', 'services') or {}).values() | rejectattr('state', 'eq', 'running') | list | count == 0 }}"
+    },
+    {
+      "trigger": "template",
+      "id": "silent",
+      "for": {
+        "minutes": 3
+      },
+      "value_template": "{% set u = state_attr('sensor.system_health', 'updated') %}{{ u is none or (now() - as_datetime(u)).total_seconds() > 300 }}"
+    },
+    {
+      "trigger": "template",
+      "id": "silent_ok",
+      "value_template": "{% set u = state_attr('sensor.system_health', 'updated') %}{{ u is not none and (now() - as_datetime(u)).total_seconds() < 180 }}"
+    },
+    {
+      "trigger": "template",
+      "id": "disk",
+      "for": {
+        "minutes": 10
+      },
+      "value_template": "{{ (state_attr('sensor.system_health', 'host') or {}).get('disk_free_pct', 100) < 10 }}"
+    },
+    {
+      "trigger": "template",
+      "id": "disk_ok",
+      "for": {
+        "minutes": 1
+      },
+      "value_template": "{{ (state_attr('sensor.system_health', 'host') or {}).get('disk_free_pct', 100) >= 12 }}"
+    },
+    {
+      "trigger": "template",
+      "id": "hot",
+      "for": {
+        "minutes": 10
+      },
+      "value_template": "{{ (state_attr('sensor.system_health', 'host') or {}).get('temp_c', 0) >= 85 }}"
+    },
+    {
+      "trigger": "template",
+      "id": "hot_ok",
+      "for": {
+        "minutes": 5
+      },
+      "value_template": "{{ (state_attr('sensor.system_health', 'host') or {}).get('temp_c', 0) < 80 }}"
+    },
+    {
+      "trigger": "template",
+      "id": "memory",
+      "for": {
+        "minutes": 10
+      },
+      "value_template": "{{ (state_attr('sensor.system_health', 'host') or {}).get('mem_free_pct', 100) < 5 }}"
+    },
+    {
+      "trigger": "template",
+      "id": "memory_ok",
+      "for": {
+        "minutes": 5
+      },
+      "value_template": "{{ (state_attr('sensor.system_health', 'host') or {}).get('mem_free_pct', 100) >= 10 }}"
+    },
+    {
+      "trigger": "template",
+      "id": "strip",
+      "for": {
+        "minutes": 10
+      },
+      "value_template": "{{ (state_attr('sensor.system_health', 'host') or {}).get('strip_connected') == false }}"
+    },
+    {
+      "trigger": "template",
+      "id": "strip_ok",
+      "for": {
+        "minutes": 1
+      },
+      "value_template": "{{ (state_attr('sensor.system_health', 'host') or {}).get('strip_connected') == true }}"
+    },
+    {
+      "trigger": "template",
+      "id": "investments",
+      "for": {
+        "minutes": 1
+      },
+      "value_template": "{{ is_state_attr('sensor.investments', 'status', 'paused') or is_state_attr('sensor.trading212', 'status', 'paused') }}"
+    },
+    {
+      "trigger": "template",
+      "id": "investments_ok",
+      "for": {
+        "minutes": 1
+      },
+      "value_template": "{{ not is_state_attr('sensor.investments', 'status', 'paused') and not is_state_attr('sensor.trading212', 'status', 'paused') }}"
+    },
+    {
+      "trigger": "template",
+      "id": "tv_adb",
+      "for": {
+        "minutes": 15
+      },
+      "value_template": "{{ (state_attr('sensor.system_health', 'host') or {}).get('tv_adb') == false and is_state('media_player.smart_tv_pro', 'on') }}"
+    },
+    {
+      "trigger": "template",
+      "id": "tv_adb_ok",
+      "for": {
+        "minutes": 1
+      },
+      "value_template": "{{ (state_attr('sensor.system_health', 'host') or {}).get('tv_adb') == true }}"
+    }
   ],
   "variables": {
     "problem": "{{ trigger.id | replace('_ok', '') }}",
@@ -45,28 +142,45 @@
       "hot": "The server is running hot ({{ host.get('temp_c') }}°C). Check its vents aren't covered.",
       "memory": "The server is low on memory ({{ host.get('mem_free_pct') }}% free), so things may be slow.",
       "strip": "The cabinet strip has lost its Bluetooth link to the server.",
-      "investments": "Investments are paused and need you: open the Hub's health card."
+      "investments": "Investments are paused and need you: open the Hub's health card.",
+      "tv_adb": "The TV's debugging switched itself off (its Wi-Fi dropped). On the TV: Settings → System → Developer options → Wireless debugging on."
     },
     "night": "{{ now().hour >= 22 or now().hour < 8 }}"
   },
   "actions": [
     {
-      "if": [{"condition": "template", "value_template": "{{ cleared }}"}],
+      "if": [
+        {
+          "condition": "template",
+          "value_template": "{{ cleared }}"
+        }
+      ],
       "then": [
-        {"action": "notify.mobile_app_sidharrths_iphone",
-         "data": {"message": "clear_notification", "data": {"tag": "{{ problem }}"}}}
+        {
+          "action": "notify.mobile_app_sidharrths_iphone",
+          "data": {
+            "message": "clear_notification",
+            "data": {
+              "tag": "{{ problem }}"
+            }
+          }
+        }
       ],
       "else": [
-        {"action": "notify.mobile_app_sidharrths_iphone",
-         "data": {
-           "title": "Home",
-           "message": "{{ messages[problem] }}",
-           "data": {
-             "tag": "{{ problem }}",
-             "url": "/local/hub/index.html?app#devices",
-             "push": {"interruption-level": "{{ 'passive' if night else 'active' }}"}
-           }
-         }}
+        {
+          "action": "notify.mobile_app_sidharrths_iphone",
+          "data": {
+            "title": "Home",
+            "message": "{{ messages[problem] }}",
+            "data": {
+              "tag": "{{ problem }}",
+              "url": "/local/hub/index.html?app#devices",
+              "push": {
+                "interruption-level": "{{ 'passive' if night else 'active' }}"
+              }
+            }
+          }
+        }
       ]
     }
   ]

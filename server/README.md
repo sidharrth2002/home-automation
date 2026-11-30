@@ -236,4 +236,11 @@ arrive); router "AP isolation" (already off).
   process (`release_stale`); `bluetoothctl devices Connected` shows who holds it.
 - **The phone shows an old Hub:** fixed for good (index.html is a loader); re-add it to the home screen once from
   `/local/hub/index.html?app` if it was added before 2026-11-30.
+- **The TV app won't install, the Home button watchdog or the sleep timer's TV backup stopped:** the TV's debugging
+  is off (`adb connect <tv>` says *Connection refused*). Android switches wireless debugging off whenever the TV's
+  Wi-Fi drops (a router restart did it); turn it on again on the TV (Settings → System → Developer options →
+  Wireless debugging, and USB debugging). The phone gets an alert when it's been off for 15 minutes.
+- **Weather, calendars or Spotify stop updating in Home Assistant after a restart:** its container may have started
+  with no DNS servers (`docker exec homeassistant cat /etc/resolv.conf`); `docker restart homeassistant` fixes it,
+  and Docker now waits for DNS at boot (a systemd drop-in from server/setup).
 - **A deploy didn't show up:** `homeassistant.apply` runs on the server (it writes Home Assistant's config there).
