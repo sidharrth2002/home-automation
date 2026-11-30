@@ -76,9 +76,11 @@ private fun Choose(ctx: Ctx, lists: List<Playlist>, error: String?, focus: andro
         Text("Sleep timer", style = Hub.text(13.sp, weight = 500)); Spacer(Modifier.width(14.dp))
         Segmented(LENGTHS.map { it.toString() }, minutes.toString(), label = { "$it min" }, onSelect = { minutes = it.toInt() },
             modifier = Modifier.width(300.dp))
-        Spacer(Modifier.weight(1f))
-        Text(error ?: "Press one to start", style = Hub.text(10.sp, Hub.ink3), maxLines = 1,
-            overflow = TextOverflow.Ellipsis, modifier = Modifier.width(200.dp))
+        Spacer(Modifier.width(12.dp))
+        // only a problem gets words here (the playlists below say what to do); in whatever room is left, as it ran out
+        // of the card with a fixed width
+        if (error != null) Text(error, style = Hub.text(10.sp, Hub.warn), maxLines = 2, overflow = TextOverflow.Ellipsis,
+            textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.weight(1f))
     }
     Spacer(Modifier.height(10.dp))
     val context = LocalContext.current
