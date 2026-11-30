@@ -93,7 +93,8 @@ and without a cloud service, and answers in a British voice; the same speech rec
 **And I can just ask Claude.** Home Assistant's MCP server gives it the lights, the TV, the scenes and the calendar,
 so *"turn the TV lamps blue"* or *"lights out"* just works. Another set of tools gives it the home state itself, so
 a Claude session looking after my finances can update the portfolio the Hub shows, and any Claude Code session can
-hand the mini PC a job (a scraper, a long script): it runs in a sandbox there, and the results come back when it's done.
+hand the mini PC a job (a scraper, a long script), once or every so often: it runs in a sandbox there, the results
+come back when it's done, and it can ping my phone when it finds something (a PS5 back in stock, say).
 
 ## Everything it does
 

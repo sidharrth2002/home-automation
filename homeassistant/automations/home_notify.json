@@ -1,0 +1,27 @@
+{
+  "id": "home_notify",
+  "alias": "Home notify: messages from background jobs to the phone",
+  "description": "A background job on the server prints `NOTIFY: ...` (core/jobs.py); the worker fires home_notify {title, message, tag}, and this sends it to the iPhone through the Home Assistant app. Silent (passive) between 22:00 and 08:00, like the alerts; the tag means a newer one replaces an older one from the same job. Tapping opens the Hub.",
+  "mode": "queued",
+  "max": 10,
+  "triggers": [
+    {"trigger": "event", "event_type": "home_notify"}
+  ],
+  "variables": {
+    "night": "{{ now().hour >= 22 or now().hour < 8 }}"
+  },
+  "actions": [
+    {
+      "action": "notify.mobile_app_sidharrths_iphone",
+      "data": {
+        "title": "{{ trigger.event.data.title | default('Home') }}",
+        "message": "{{ trigger.event.data.message }}",
+        "data": {
+          "tag": "{{ trigger.event.data.tag | default('job') }}",
+          "url": "/local/hub/index.html?app",
+          "push": {"interruption-level": "{{ 'passive' if night else 'active' }}"}
+        }
+      }
+    }
+  ]
+}

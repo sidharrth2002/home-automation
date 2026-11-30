@@ -92,3 +92,23 @@ it goes; `--file` sends inputs alongside (a few MB at most). Tell the user the j
 rather than waiting in a loop, and `fetch` the results when it's done. Only fetch what's public or the user's own:
 respect sites' terms and robots.txt, go gently on rate limits, and don't scrape behind logins without the user
 saying so.
+
+### Telling the user, and checking again and again
+
+A job can push a notification to the user's iPhone: print a line `NOTIFY: <message>`. Use a key,
+`NOTIFY[<key>]: <message>`, for anything a repeating job might find again: the same message under the same key isn't
+sent again for 12 hours (a changed message is). At most three per run; silent overnight. Add `--every 30m --name <short-name>`
+to `job` to run it on a schedule (`schedules` lists them, `unschedule <name>` stops one). Keep the interval polite
+for the site (30 minutes or more for a shop), and stop the schedule once it has done its job.
+
+```python
+# ps5.py: python3 $H job ps5.py --every 30m --name ps5 --title "PS5 stock"
+import requests
+from bs4 import BeautifulSoup
+
+page = requests.get("https://shop.example/ps5", headers={"User-Agent": "Mozilla/5.0"}, timeout=30).text
+in_stock = "add to basket" in BeautifulSoup(page, "lxml").get_text(" ").lower()
+print("in stock" if in_stock else "not yet")
+if in_stock:
+    print("NOTIFY[ps5]: PS5 is in stock at shop.example: https://shop.example/ps5")
+```

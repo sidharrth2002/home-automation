@@ -16,6 +16,11 @@ Background jobs on the home server (plain compute: a Python script or shell comm
     home_state.py logs <id>                        everything it has printed so far
     home_state.py fetch <id> [<file>...]           what it wrote, into ./job-<id>/ (all of it by default)
     home_state.py cancel <id>
+    home_state.py job <script.py> --every 30m --name ps5 [...]   run it again and again (m or h; 1m at least)
+    home_state.py schedules                        the repeating jobs
+    home_state.py unschedule <name>                stop one
+  In a job, print `NOTIFY: <message>` to push it to the user's phone, or `NOTIFY[<key>]: <message>` so the same
+  message isn't sent again for 12 hours (a repeating check pings once, not every run).
 
 Token: $HOME_CORE_TOKEN, else ~/.config/home-core/token. URL: $HOME_CORE_URL, else ~/.config/home-core/url (written
 by server/use-server when the core moves to the home server), else http://127.0.0.1:8790.
@@ -23,6 +28,7 @@ by server/use-server when the core moves to the home server), else http://127.0.
 import base64
 import json
 import os
+import re
 import sys
 import urllib.error
 import urllib.request
@@ -95,6 +101,8 @@ def job(args: list[str]):
     memory, args = take(args, "--memory")
     title, args = take(args, "--title")
     shell, args = take(args, "--sh")
+    every, args = take(args, "--every")
+    sched, args = take(args, "--name")
     inp: dict = {}
     if shell:
         inp["command"] = shell[0]
@@ -111,6 +119,15 @@ def job(args: list[str]):
     if memory:
         inp["memory"] = memory[0]
     name = title[0] if title else (Path(args[0]).name if args else shell[0][:60])
+    if every:
+        m = re.fullmatch(r"(\d+)\s*([mh])", every[0].strip().lower())
+        if not m or not sched:
+            sys.exit("--every needs a time like 30m or 2h, and --name <a-short-name> for the schedule")
+        every_s = int(m[1]) * (60 if m[2] == "m" else 3600)
+        s = call("PUT", f"schedules/{sched[0]}", {"kind": "run", "title": name, "every_s": every_s, "input": inp})
+        print(json.dumps({"schedule": s.get("name"), "every_s": s.get("every_s"), "next_run": s.get("next_run"),
+                          "stop": f"home_state.py unschedule {sched[0]}"}, indent=2))
+        return
     t = call("POST", "tasks", {"kind": "run", "title": name, "input": inp})
     print(json.dumps({"id": t["id"], "status": t["status"], "title": t["title"],
                       "next": f"home_state.py status {t['id']}"}, indent=2))
@@ -168,6 +185,15 @@ def main(argv):
         return sys.stdout.write(raw(f"tasks/{args[0]}/files/output.log").decode(errors="replace"))
     elif cmd == "fetch" and args:
         return fetch(args[0], args[1:])
+    elif cmd == "schedules":
+        out = [{k: s.get(k) for k in ("name", "kind", "title", "every_s", "enabled", "next_run")}
+               for s in call("GET", "schedules")["items"] if s.get("kind") == "run"]
+    elif cmd == "unschedule" and len(args) == 1:
+        s = next((s for s in call("GET", "schedules")["items"] if s["name"] == args[0]), None)
+        if not s:
+            sys.exit(f"no schedule called {args[0]}")
+        out = call("PUT", f"schedules/{args[0]}", {"kind": s["kind"], "title": s["title"], "every_s": s["every_s"],
+                                                     "input": s.get("input"), "enabled": False})
     elif cmd == "cancel" and len(args) == 1:
         out = call("POST", f"tasks/{args[0]}/cancel")
     else:

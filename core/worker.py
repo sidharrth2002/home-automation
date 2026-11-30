@@ -21,11 +21,12 @@ import socket
 import subprocess
 import threading
 import time
+import urllib.request
 from pathlib import Path
 
 import telemetry
 
-from common.env import load_env
+from common.env import ha_http, load_env
 
 from . import client, jobs
 
@@ -162,10 +163,14 @@ def run_job(ctx: Context):
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
         stopper = threading.Thread(target=_stop_container, args=(proc, ctx, deadline), daemon=True)
         stopper.start()
+        sent = 0
         for line in proc.stdout:
             out.write(line)
             out.flush()
             lines += 1
+            note = jobs.notification(line)
+            if note and sent < jobs.NOTIFY_PER_RUN:
+                sent += notify_phone(ctx, *note)
             now = time.monotonic()
             if now - last_event >= 2:  # a taste of the output in the task's events, not every line
                 ctx.log(line.rstrip()[:300])
@@ -182,6 +187,34 @@ def run_job(ctx: Context):
         raise RuntimeError(f"exited with {code}:\n{tail}")
     files = sorted(str(p.relative_to(work)) for p in work.rglob("*") if p.is_file() and not p.name.startswith("."))
     return {"exit_code": code, "seconds": seconds, "files": files, "output_tail": tail}
+
+
+def notify_phone(ctx: Context, key: str | None, message: str) -> int:
+    """A job's NOTIFY line to the phone, through Home Assistant's home_notify event (the job has no token of its own).
+    Keyed ones are remembered in the core (state/jobs/notified), so the same news isn't sent again for a while."""
+    title = ctx.task["title"]
+    try:
+        sent = client.call("GET", "/v1/state/jobs/notified").get("data") or {}
+    except client.CoreError:
+        sent = {}
+    if not jobs.should_send(sent, title, key, message):
+        ctx.log(f"notification already sent: {message[:120]}")
+        return 0
+    body = json.dumps({"title": title[:60], "message": message, "tag": f"job-{key or ctx.task['id']}"}).encode()
+    req = urllib.request.Request(f"{ha_http()}/api/events/home_notify", data=body, method="POST",
+                                 headers={"Authorization": f"Bearer {os.environ.get('TOKEN', '')}", "Content-Type": "application/json"})
+    try:
+        urllib.request.urlopen(req, timeout=10).close()
+    except OSError as e:
+        ctx.log(f"couldn't notify the phone: {e}")
+        return 0
+    ctx.log(f"notified the phone: {message[:120]}")
+    if key:
+        try:
+            client.call("PATCH", "/v1/state/jobs/notified", {f"{title}/{key}": {"message": message, "at": time.time()}})
+        except client.CoreError as e:
+            log.warning("couldn't record the notification: %s", e)
+    return 1
 
 
 def _stop_container(proc: subprocess.Popen, ctx: Context, deadline: float):

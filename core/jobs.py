@@ -5,6 +5,11 @@ input: {script: "python code"} or {command: "shell"}, plus optional
   files      {name: text} or {name: {"base64": ...}}: written into the folder first (small inputs, a few MB at most)
   packages   ["playwright", ...]: pip-installed in the container before it runs, for that run only
   timeout_min  default 30, at most 180;  memory  "1g" (default) up to "4g";  cpus  default 2
+A job tells the user something by printing a line `NOTIFY: <message>`, or `NOTIFY[<key>]: <message>` so the same
+news isn't sent again for NOTIFY_QUIET_S (a stock checker that runs every 30 minutes pings once, not all day): the
+worker sends it to the phone through Home Assistant (the `home_notify` event, homeassistant/automations/
+home_notify.json). The job itself has no token and can't reach anything of the home's to do it.
+
 The folder keeps what the job wrote, plus output.log (everything it printed); the core serves them at
 /v1/tasks/<id>/files. The container has the internet (it's for scraping and the like) but no access to the repo,
 its secrets or the home's data, runs as an unprivileged user with no extra capabilities, and is removed afterwards.
@@ -12,6 +17,7 @@ its secrets or the home's data, runs as an unprivileged user with no extra capab
 import base64
 import hashlib
 import re
+import time
 import shlex
 from pathlib import Path
 
@@ -19,6 +25,27 @@ IMAGE_DIR = Path(__file__).resolve().parent.parent / "jobs"
 MAX_TIMEOUT_MIN = 180
 MEMORY = re.compile(r"^([1-9]\d{0,3})([mg])$")
 PACKAGE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._\-\[\],<>=!~ ]{0,80}$")  # a pip requirement, nothing that's a flag
+
+
+NOTIFY = re.compile(r"^NOTIFY(?:\[([\w.-]{1,40})\])?:\s*(.+)$")
+NOTIFY_PER_RUN = 3  # a buggy loop can't flood the phone
+NOTIFY_QUIET_S = 12 * 3600
+
+
+def notification(line: str) -> tuple[str | None, str] | None:
+    """(key, message) if the line asks for a notification."""
+    m = NOTIFY.match(line.strip())
+    return (m[1], m[2].strip()[:300]) if m and m[2].strip() else None
+
+
+def should_send(sent: dict, title: str, key: str | None, message: str, now: float | None = None) -> bool:
+    """A keyed notification goes again only once its message changes or NOTIFY_QUIET_S has passed. `sent` is the
+    record kept in the core (state/jobs/notified): "<title>/<key>" -> {"message", "at"}."""
+    if not key:
+        return True
+    last = sent.get(f"{title}/{key}")
+    now = now if now is not None else time.time()
+    return not last or last.get("message") != message or now - float(last.get("at", 0)) >= NOTIFY_QUIET_S
 
 
 def image_tag() -> str:
