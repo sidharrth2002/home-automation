@@ -49,6 +49,8 @@ object HomeApp {
     var snapshot: com.sid.home.ha.Snapshot? = null
     /** A page asked for from outside (an intent's "page" extra); the home screen shows it, then clears this. */
     val openPage = kotlinx.coroutines.flow.MutableStateFlow<com.sid.home.ui.Page?>(null)
+    /** The night screen asked for from outside (SleepConductor, once the sleep music plays); cleared once shown. */
+    val openSaver = kotlinx.coroutines.flow.MutableStateFlow(false)
     private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
 
     fun start(context: Context, demo: Boolean): Actions {
@@ -89,10 +91,14 @@ class HomeActivity : ComponentActivity() {
     /** Back to the Hub while it's open: the Home button (via HomeButtonService), so it lands on Home with nothing over it. */
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
-        HomeApp.openPage.value = pageAsked(intent) ?: com.sid.home.ui.Page.ROOM
+        if (intent.getBooleanExtra("saver", false)) HomeApp.openSaver.value = true
+        else HomeApp.openPage.value = pageAsked(intent) ?: com.sid.home.ui.Page.ROOM
     }
 
-    private fun openPage(intent: android.content.Intent) { pageAsked(intent)?.let { HomeApp.openPage.value = it } }
+    private fun openPage(intent: android.content.Intent) {
+        pageAsked(intent)?.let { HomeApp.openPage.value = it }
+        if (intent.getBooleanExtra("saver", false)) HomeApp.openSaver.value = true
+    }
 
     /** `--es page MUSIC` (adb, for checking a page on the TV): show that page. */
     private fun pageAsked(intent: android.content.Intent) =
@@ -140,7 +146,9 @@ fun HomeRoot(actions: Actions) {
     HomeApp.notice = { toast = it }
     Box {
         val asked by HomeApp.openPage.collectAsState()
-        HomeScreen(ctx, connected, events, offline = offline, open = asked) { HomeApp.openPage.value = null }
+        val saverAsked by HomeApp.openSaver.collectAsState()
+        HomeScreen(ctx, connected, events, offline = offline, open = asked, saverAsked = saverAsked,
+            saverShown = { HomeApp.openSaver.value = false }) { HomeApp.openPage.value = null }
         AnimatedVisibility(toast != null, Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp), enter = fadeIn(), exit = fadeOut()) {
             Text(toast.orEmpty(), style = Hub.text(12.sp, weight = 500),
                 modifier = Modifier.clip(CircleShape).background(Color(0xEE16161F)).padding(horizontal = 18.dp, vertical = 9.dp))
