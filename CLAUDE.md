@@ -155,7 +155,7 @@ find). Testing takes over the TV screen, so ask first.
 - Liked Songs isn't a playlist to Spotify's API: sleep/spotify.py puts it first in sensor.spotify_playlists as
   `spotify:user:<id>:collection` (plays as a context like the app; only /me needed).
 - Sunrise alarm (2026-12-01): input_boolean.sunrise_alarm + input_datetime.sunrise_time; automations/sunrise_alarm.json
-  starts script.sunrise 20 min before (template trigger on now() vs today_at(time) - 20 min; not while away or with
+  starts script.sunrise 20 min before, Mon-Fri only (the user wakes at 07:05 on weekdays; template trigger on now() vs today_at(time) - 20 min; not while away or with
   music sync on): the TV lamps and TV strip step from 1 % 2200 K to 60 % 3000 K, one step a minute (ease-in curve);
   every scene and the sleep lights turn it off; switching the lamps off by hand stops it. Hub: the Room card's
   Sunrise row. Voice names: "sunrise alarm", "wake-up time".
