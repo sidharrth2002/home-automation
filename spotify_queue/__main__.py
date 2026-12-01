@@ -43,7 +43,7 @@ IDLE_POLL_S = 120  # nothing playing: look less often
 SHOWN = 20  # Spotify sends about this many anyway
 MAX_SKIP = 20
 COMMAND = "music_sync_command"  # the Hub's transport buttons (script.music_command)
-NOW_POLL_S, NOW_IDLE_S = 5, 30  # standing in for the Mac: how often to ask Spotify what's playing
+NOW_POLL_S, NOW_IDLE_S = 5, 10  # standing in for the Mac: how often to ask Spotify what's playing
 POSITION_EVERY_S = 30  # a playing track's position is resent this often (UIs interpolate in between)
 
 
@@ -61,7 +61,7 @@ class NowPlaying:
         """Read and report; True when the track changed (the queue should be read again)."""
         try:
             p = await asyncio.to_thread(self.sp.player)
-        except spotify.SpotifyError as e:
+        except OSError as e:  # Spotify's errors, and the network's (a dropped TLS connection killed this loop once)
             log.warning("couldn't read Spotify's player: %s", e)
             return False
         state = "playing" if p and p["playing"] else "paused" if p else "stopped"
@@ -177,9 +177,12 @@ async def main():
 
     async def now_playing():
         while True:
-            if await stand_in() and await np_.refresh():
-                await asyncio.sleep(1)
-                wake.set()  # a new track: the queue too
+            try:
+                if await stand_in() and await np_.refresh():
+                    await asyncio.sleep(1)
+                    wake.set()  # a new track: the queue too
+            except Exception:  # whatever it is, the next round tries again: this loop must never die
+                log.exception("now playing: a round failed")
             await asyncio.sleep(NOW_POLL_S if np_.last and np_.last[1] == "playing" else NOW_IDLE_S)
 
     async def poll():

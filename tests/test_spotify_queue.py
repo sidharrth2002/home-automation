@@ -101,6 +101,12 @@ def stand_in():
         sp.p = None
         await n.refresh()
         assert sent[-1][1] == "Nothing playing" and sent[-1][2]["player_state"] == "stopped"
+        import urllib.error
+
+        def drop():
+            raise urllib.error.URLError("[SSL: UNEXPECTED_EOF_WHILE_READING]")
+        sp.player = drop
+        assert await n.refresh() is False, "a dropped connection is a missed round, not a dead loop (it was, 2026-12-01)"
 
     asyncio.run(go())
     fresh = datetime.now(timezone.utc).isoformat()
