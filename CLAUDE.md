@@ -620,7 +620,7 @@ find). Testing takes over the TV screen, so ask first.
 - The board only reports; behaviour is in automations/bedside_*.json: the dial (sensor.bedside_dial, pot on A0,
   inverted in firmware so clockwise = brighter, sent only on ≥2-point moves) sets brightness of lamps that are on; under 3 %
   it switches them off and keeps their ids in input_text.bedside_dial_lamps, and up from there turns those back on
-  (the two TV lamps if none were kept); it ignores the first reading after a reconnect; binary_sensor.bedside_sleep_button
+  (always both TV lamps, plus any others kept); it ignores the first reading after a reconnect; binary_sensor.bedside_sleep_button
   (GPIO0 to GND, no button wired yet) runs script.sleep_mode; the module's blue LED glows while sensor.sleep_timer is on.
 - Music sync, while on, sets brightness itself and overrides the dial.
 - Next: a VS1838B receiver for the kit's IR remote (the user's kit has the KY-022 carrier board but no sensor).
