@@ -74,6 +74,7 @@ TV_COVER = (2080, 1170)  # the TV's copy: covers 1920x1080 through the slow zoom
 FETCHERS = 6  # downloads at once; Graph is happy with a handful
 ANALYSE_PER_RUN = 500  # thumbnails looked at per daily task (~150 KB each)
 SAME_MONTH_SHARE = 0.4
+ON_THIS_DAY = 8  # photos from today's date (a day either side) in past years, first in the set
 MAX_PER_DAY = 2
 FRONT_CAMERA_MM = 3.5  # phone front cameras are ~2-3 mm; main cameras ~4-7 mm (selfies are fine, but not alone)
 MIN_SIDE = 1200
@@ -270,6 +271,7 @@ def pick(index: dict, today: date, n: int = PHOTOS_PER_SET, rng=random) -> list[
     last = set(index.get("shown", []))  # the set on screen now goes to the back, so each set is fresh
     order = [x for x in order if x[0] not in last] + [x for x in order if x[0] in last]
     same_month = [x for x in order if (d := taken(x[1])) and d.month == today.month and d.year < today.year]
+    on_this_day = [x for x in order if (d := taken(x[1])) and d.year < today.year and near_date(d, today)]
     chosen, per_day = [], {}
 
     def take(pool, limit):
@@ -283,10 +285,22 @@ def pick(index: dict, today: date, n: int = PHOTOS_PER_SET, rng=random) -> list[
             if day:
                 per_day[day] = per_day.get(day, 0) + 1
 
-    take(same_month, int(n * SAME_MONTH_SHARE))
+    take(on_this_day, ON_THIS_DAY)
+    first = list(chosen)  # on this day: shown first, in order
+    take(same_month, len(first) + int(n * SAME_MONTH_SHARE))
     take(order, n)
-    rng.shuffle(chosen)
-    return chosen
+    rest = chosen[len(first):]
+    rng.shuffle(rest)
+    return first + rest
+
+
+def near_date(d: date, today: date, days: int = 1) -> bool:
+    """The same date in another year, give or take `days` (29 February counts as the 28th)."""
+    try:
+        same = d.replace(year=today.year)
+    except ValueError:
+        same = date(today.year, 2, 28)
+    return abs((same - today).days) <= days
 
 
 def label(d: date | None, today: date) -> str:
@@ -294,6 +308,8 @@ def label(d: date | None, today: date) -> str:
         return ""
     years = today.year - d.year
     when = d.strftime("%B %Y")
+    if years > 0 and (d.month, d.day) == (today.month, today.day):
+        return f"On this day · {d.year} · {years} year{'s' if years > 1 else ''} ago"
     if d.month == today.month and years > 0:
         return f"{when} · {years} year{'s' if years > 1 else ''} ago"
     return when

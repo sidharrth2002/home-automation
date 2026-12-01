@@ -142,6 +142,23 @@ def read_only():
     ph.LAST_REFRESH = saved
     print("once a day OK")
 
+    # on this day: photos from today's date in past years come first, captioned so
+    import random
+    day = date(2026, 12, 1)
+    idx = {"items": {}}
+    for i in range(40):
+        idx["items"][f"other{i}"] = rec(f"o{i}.HEIC", faces=3, day=f"2025-0{1 + i % 8}-{10 + i % 15}")
+    idx["items"]["otd1"] = rec("otd1.HEIC", faces=0, day="2023-12-01")       # exactly this day, 3 years ago
+    idx["items"]["otd2"] = rec("otd2.HEIC", faces=3, day="2024-11-30")       # a day either side
+    idx["items"]["thisyear"] = rec("now.HEIC", faces=3, day="2026-12-01")    # today itself isn't a memory
+    chosen = ph.pick(idx, day, n=20, rng=random.Random(3))
+    assert set(chosen[:2]) == {"otd1", "otd2"}, f"on this day first: {chosen[:3]}"
+    assert ph.label(date(2023, 12, 1), day) == "On this day · 2023 · 3 years ago"
+    assert ph.label(date(2025, 12, 1), day) == "On this day · 2025 · 1 year ago"
+    assert ph.label(date(2024, 12, 15), day) == "December 2024 · 2 years ago", "the same month, another day"
+    assert ph.near_date(date(2024, 2, 29), date(2026, 2, 28)) and not ph.near_date(date(2024, 12, 5), day)
+    print("on this day OK")
+
 
 if __name__ == "__main__":
     run()
