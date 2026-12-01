@@ -34,6 +34,7 @@ set_key HA_HTTP "http://$HOST:8123"
 set_key CORE_URL "http://$HOST:8790"
 set_key BACKLIGHT_HOST "$HOST"
 set_key ANNOUNCE_SERVE_PORT 8791
+set_key TELEMETRY 0  # the telemetry container is the server's, listening only there: no metrics from the Mac's two
 # the TV app is built with Home Assistant's address in it; Android TV doesn't reliably resolve .local names, so an IP
 # (give the server a fixed one: a DHCP reservation on the router)
 IP=$(python3 -c 'import socket, sys; print(socket.gethostbyname(sys.argv[1]))' "$HOST")
