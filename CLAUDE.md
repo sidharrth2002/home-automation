@@ -466,6 +466,17 @@ find). Testing takes over the TV screen, so ask first.
   photo). The committed banner in `src/main` must stay generic. Personal photos (`*.heic`) are git-ignored and blocked
   by the commit guard.
 
+## Live Activities (homeassistant/automations/live_activities.json)
+
+- The HA iOS app (2026.9+, Core 2026.7+): notify with data {tag, live_update: true}; same tag updates; message
+  clear_notification ends. `chronometer: true` + `when` (epoch) counts down on the phone with no further pushes.
+  iOS throttles updates and limits starts; activities expire after 8 h. Allow Live Activities must be on for the app.
+- Sleep timer: triggers on sensor.sleep_timer's ends_at / starting attributes and on off; tag sleep_timer.
+- Jobs: core/worker.py `Live` fires `home_live` {tag job-<id>, title, message, progress 0-100|null} for kinds run/agent
+  not created by a schedule, only after LIVE_AFTER_S (20 s), at most every LIVE_EVERY_S (60 s) and only when changed;
+  at the end {tag, end: true} then a home_notify Done/Failed (same tag). tests.test_live_activities.
+- Check templates against the live HA with POST /api/template (variables can stand in for `trigger`).
+
 ## Read later (readlater/)
 
 - Event `home_read_later`: {action: add, url} from script.read_later (the Hub's paste box) or the webhook automation

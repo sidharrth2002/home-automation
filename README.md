@@ -283,6 +283,12 @@ or switching the lamps off, stops it.
 **On this day.** The photo frame starts each day's set with photos taken on that date in past years, captioned
 "On this day · 2023 · 3 years ago", before the rest.
 
+**On the lock screen.** While a sleep timer runs, the iPhone's lock screen (and the Dynamic Island) counts it down
+with the playlist and when it ends; extend it and it moves, cancel it and it goes. A job you started on the server
+shows there too while it runs, with its progress, and gives way to a single quiet "Done" when it finishes. These are
+the Home Assistant app's Live Activities: the countdown ticks on the phone itself, and updates are silent and at
+most once a minute. Quick jobs and scheduled ones never show.
+
 **Read later.** On the iPhone, Share → *Read later* sends the page to the server (a one-step signed shortcut,
 `python -m readlater shortcut`), or paste a link into the Hub's Read later card. The server fetches the page, keeps
 only the article (trafilatura), and records it in the voice assistant's Piper voice as an MP3, about eight times

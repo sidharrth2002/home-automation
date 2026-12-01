@@ -1,0 +1,121 @@
+{
+  "id": "live_activities",
+  "alias": "Live Activities: the sleep timer and running jobs on the iPhone's lock screen",
+  "description": "Lock-screen Live Activities through the Home Assistant app (live_update + tag; clear_notification ends one). The sleep timer: a countdown that ticks on the phone itself (chronometer to ends_at), updated when it's extended, gone when it ends. Jobs: the worker fires home_live {tag, title, message, progress?, end?} for jobs someone started (not the scheduled ones), at most once a minute. Every update is silent.",
+  "mode": "queued",
+  "max": 20,
+  "triggers": [
+    {
+      "trigger": "state",
+      "entity_id": "sensor.sleep_timer",
+      "attribute": "ends_at",
+      "id": "sleep"
+    },
+    {
+      "trigger": "state",
+      "entity_id": "sensor.sleep_timer",
+      "attribute": "starting",
+      "id": "sleep"
+    },
+    {
+      "trigger": "state",
+      "entity_id": "sensor.sleep_timer",
+      "to": "off",
+      "id": "sleep"
+    },
+    {
+      "trigger": "event",
+      "event_type": "home_live",
+      "id": "job"
+    }
+  ],
+  "actions": [
+    {
+      "choose": [
+        {
+          "conditions": [
+            {
+              "condition": "trigger",
+              "id": "sleep"
+            },
+            {
+              "condition": "state",
+              "entity_id": "sensor.sleep_timer",
+              "state": "on"
+            }
+          ],
+          "sequence": [
+            {
+              "action": "notify.mobile_app_sidharrths_iphone",
+              "data": {
+                "title": "Sleep timer",
+                "message": "{% set p = state_attr('sensor.sleep_timer', 'playlist') or 'Spotify' %}{% if state_attr('sensor.sleep_timer', 'starting') %}Starting {{ p }} on the TV…{% else %}{{ p }} · until {{ as_timestamp(state_attr('sensor.sleep_timer', 'ends_at'), 0) | timestamp_custom('%H:%M') }}{% endif %}",
+                "data": "{% set ends = as_timestamp(state_attr('sensor.sleep_timer', 'ends_at'), 0) | int(0) %}{% set out = {'tag': 'sleep_timer', 'live_update': true, 'silent': true, 'notification_icon': 'mdi:bed-clock', 'notification_icon_color': '#b9a7ff', 'progress_bar_color': '#b9a7ff', 'url': '/local/hub/index.html?app#music'} %}{% if ends and not state_attr('sensor.sleep_timer', 'starting') %}{% set out = dict(out, chronometer=true, when=ends, progress=(ends - as_timestamp(now())) | int, progress_max=(state_attr('sensor.sleep_timer', 'minutes') | int(30)) * 60) %}{% endif %}{{ out }}"
+              }
+            }
+          ]
+        },
+        {
+          "conditions": [
+            {
+              "condition": "trigger",
+              "id": "sleep"
+            }
+          ],
+          "sequence": [
+            {
+              "action": "notify.mobile_app_sidharrths_iphone",
+              "data": {
+                "message": "clear_notification",
+                "data": {
+                  "tag": "sleep_timer"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "conditions": [
+            {
+              "condition": "trigger",
+              "id": "job"
+            },
+            {
+              "condition": "template",
+              "value_template": "{{ trigger.event.data.end | default(false) }}"
+            }
+          ],
+          "sequence": [
+            {
+              "action": "notify.mobile_app_sidharrths_iphone",
+              "data": {
+                "message": "clear_notification",
+                "data": {
+                  "tag": "{{ trigger.event.data.tag }}"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "conditions": [
+            {
+              "condition": "trigger",
+              "id": "job"
+            }
+          ],
+          "sequence": [
+            {
+              "action": "notify.mobile_app_sidharrths_iphone",
+              "data": {
+                "title": "{{ trigger.event.data.title | default('Job') }}",
+                "message": "{{ trigger.event.data.message | default('Running') }}",
+                "data": "{% set d = trigger.event.data %}{% set out = {'tag': d.tag, 'live_update': true, 'silent': true, 'notification_icon': 'mdi:cog-play-outline', 'notification_icon_color': '#7fd1b9', 'progress_bar_color': '#7fd1b9', 'progress_bar_direction': 'increasing', 'url': '/local/hub/index.html?app#devices'} %}{% if d.progress is defined and d.progress is not none %}{% set out = dict(out, progress=d.progress | int, progress_max=100) %}{% endif %}{{ out }}"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
