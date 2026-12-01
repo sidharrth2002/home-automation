@@ -5,6 +5,12 @@
   "mode": "restart",
   "sequence": [
     {
+      "action": "script.turn_off",
+      "target": {
+        "entity_id": "script.sunrise"
+      }
+    },
+    {
       "action": "input_boolean.turn_off",
       "target": {
         "entity_id": "input_boolean.music_sync"

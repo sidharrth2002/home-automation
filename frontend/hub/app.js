@@ -39,7 +39,9 @@ const HEALTH_MAC = "sensor.system_health_mac"; // a Mac pointed at the server re
 const MAC_SERVICES = new Set(["music_sync", "announce"]);
 const INVEST = "sensor.investments";
 const PHOTOS = "sensor.photo_frame";
-const GUEST = "input_boolean.guest_photos"; // guest mode: landscapes instead of my photos (the photos service swaps the set)
+const GUEST = "input_boolean.guest_photos";
+const SUNRISE = "input_boolean.sunrise_alarm"; // a 20-minute sunrise on the TV lamps and strip, ending at SUNRISE_AT
+const SUNRISE_AT = "input_datetime.sunrise_time"; // guest mode: landscapes instead of my photos (the photos service swaps the set)
 // TV mode: inside the Android TV app (its user agent says HomeHubTV), or ?tv=1 to try it in a browser.
 const TV_MODE = /HomeHubTV/.test(navigator.userAgent) || new URLSearchParams(location.search).has("tv");
 // Ambient mode: the TV's screensaver (?ambient=1). A quiet, glanceable screen, never finances.
@@ -195,6 +197,24 @@ function renderAll(force = false) {
   jobHead(); // an open job panel keeps up with its status
 }
 
+// the sunrise alarm: a time and an on/off, under the room's lamps
+function sunriseRow() {
+  if (!S[SUNRISE] || !S[SUNRISE_AT]) return "";
+  const on = is(SUNRISE, "on");
+  const time = (st(SUNRISE_AT) ?? "07:30:00").slice(0, 5);
+  const now = is("script.sunrise", "on");
+  return `<div class="sunrise-ctl">
+      <span class="label">${I.sun} Sunrise</span>
+      <input type="time" value="${esc(time)}" data-act="sunrise-time" aria-label="Wake at" ${on ? "" : "class=\"off\""}>
+      <span class="sunrise-note">${now ? "Rising now…" : on ? "Lamps glow up over 20 min before" : "Off"}</span>
+      <button class="sunrise-switch" data-act="toggle" data-id="${SUNRISE}" aria-pressed="${on}" aria-label="Sunrise alarm ${on ? "on" : "off"}"><i></i></button>
+    </div>`;
+}
+document.addEventListener("change", (ev) => {
+  const el = ev.target.closest?.('[data-act="sunrise-time"]');
+  if (el && el.value) call("input_datetime", "set_datetime", { entity_id: SUNRISE_AT, time: `${el.value}:00` });
+});
+
 // header chips
 section("#chips", () => [HOME, WEATHER, OUTDOOR], () => {
   const home = st(HOME);
@@ -209,7 +229,7 @@ section("#chips", () => [HOME, WEATHER, OUTDOOR], () => {
 });
 
 // room: one glowing orb per bulb
-section("#room", () => [...LIGHTS.map((l) => l.id), SYNC, MODE], () => {
+section("#room", () => [...LIGHTS.map((l) => l.id), SYNC, MODE, SUNRISE, SUNRISE_AT, "script.sunrise"], () => {
   const on = LIGHTS.filter((l) => is(l.id, "on")).length;
   const sync = is(SYNC, "on");
   const orbs = LIGHTS.map((l) => {
@@ -247,7 +267,7 @@ section("#room", () => [...LIGHTS.map((l) => l.id), SYNC, MODE], () => {
   return `
     <div class="card-head"><div class="card-title">${I.bulb} Room</div>
       <span class="kicker">${on ? `${on} of ${LIGHTS.length} on` : "All dark"}${sync ? ` · ${esc(st(MODE))} sync` : ""}</span></div>
-    <div class="orbs" style="--n:${LIGHTS.length}">${orbs}</div>${strip}`;
+    <div class="orbs" style="--n:${LIGHTS.length}">${orbs}</div>${strip}${sunriseRow()}`;
 });
 
 // scenes

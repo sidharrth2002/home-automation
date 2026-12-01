@@ -1,0 +1,31 @@
+{
+  "id": "sunrise_alarm",
+  "alias": "Sunrise alarm: 20 minutes of light before the wake time",
+  "description": "When the sunrise alarm is on (input_boolean.sunrise_alarm), starts script.sunrise 20 minutes before input_datetime.sunrise_time, so the room reaches a soft warm white at that time. Not while away, and not while music sync is running.",
+  "mode": "single",
+  "triggers": [
+    {
+      "trigger": "template",
+      "value_template": "{{ is_state('input_boolean.sunrise_alarm', 'on') and now().strftime('%H:%M') == (today_at(states('input_datetime.sunrise_time')) - timedelta(minutes=20)).strftime('%H:%M') }}"
+    }
+  ],
+  "conditions": [
+    {
+      "condition": "template",
+      "value_template": "{{ not is_state('binary_sensor.someone_home', 'off') }}"
+    },
+    {
+      "condition": "state",
+      "entity_id": "input_boolean.music_sync",
+      "state": "off"
+    }
+  ],
+  "actions": [
+    {
+      "action": "script.turn_on",
+      "target": {
+        "entity_id": "script.sunrise"
+      }
+    }
+  ]
+}
