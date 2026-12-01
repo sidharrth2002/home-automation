@@ -1,0 +1,45 @@
+{
+  "alias": "Read later",
+  "icon": "mdi:book-open-variant",
+  "description": "Articles to read or hear on the TV (the readlater service; the list is sensor.read_later): add a link, or mark one done.",
+  "mode": "queued",
+  "fields": {
+    "action": {
+      "name": "Action",
+      "description": "add or done",
+      "required": true,
+      "selector": {
+        "select": {
+          "options": [
+            "add",
+            "done"
+          ]
+        }
+      }
+    },
+    "url": {
+      "name": "Link",
+      "description": "add: the article's address",
+      "selector": {
+        "text": {}
+      }
+    },
+    "id": {
+      "name": "Article",
+      "description": "done: its id in sensor.read_later",
+      "selector": {
+        "text": {}
+      }
+    }
+  },
+  "sequence": [
+    {
+      "event": "home_read_later",
+      "event_data": {
+        "action": "{{ action }}",
+        "url": "{{ url | default('') }}",
+        "id": "{{ id | default('') }}"
+      }
+    }
+  ]
+}

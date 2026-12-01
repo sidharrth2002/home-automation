@@ -128,6 +128,10 @@ card shows its log, live while it runs, on the phone or the desktop.
     <td valign="top"><img src="docs/icons/telemetry.svg" width="40"><br><b>Logs, metrics and traces</b><br><sub>Every service reports over OpenTelemetry to a local Grafana: health, errors, API latency and every log line, searchable.</sub></td>
     <td valign="top"><img src="docs/icons/switch.svg" width="40"><br><b>One switch</b><br><sub><code>./home up</code> and <code>./home down</code> start and stop everything, and a supervisor restarts anything that falls over.</sub></td>
   </tr>
+  <tr>
+    <td valign="top"><img src="docs/icons/read.svg" width="40"><br><b>Read later, on the TV</b><br><sub>Share an article from the phone: the server keeps just the article and reads it aloud in the local voice, so it's there to read on the TV or the Hub, or to listen to while cooking.</sub></td>
+    <td></td>
+  </tr>
 </table>
 
 ## How it fits together
@@ -140,7 +144,7 @@ flowchart LR
         feeds["OneDrive, HL, Trading 212,<br/>FT (all read-only)"]
         calendar["iCloud + Google<br/>calendars"]
         claude["Claude<br/>(chat, Code, Desktop)"]
-        voice["Siri / the Action button<br/>(the Home Assistant app)"]
+        voice["Siri / the Action button,<br/>the share sheet (Read later)"]
     end
     subgraph server["Mini PC (Debian, always on, systemd)"]
         direction TB
@@ -278,6 +282,14 @@ or switching the lamps off, stops it.
 
 **On this day.** The photo frame starts each day's set with photos taken on that date in past years, captioned
 "On this day · 2023 · 3 years ago", before the rest.
+
+**Read later.** On the iPhone, Share → *Read later* sends the page to the server (a one-step signed shortcut,
+`python -m readlater shortcut`), or paste a link into the Hub's Read later card. The server fetches the page, keeps
+only the article (trafilatura), and records it in the voice assistant's Piper voice as an MP3, about eight times
+faster than it takes to listen; the phone gets a quiet "Ready" when it's done. The TV's Today page and the Hub list
+what's saved: open one for a calm reader with Listen at the top (it carries on where you left off, on that screen),
+and Done removes it everywhere. It only ever fetches public pages, never an address on the home network, whatever
+the link says.
 
 **Switching a light off always wins.** Turn one off in the middle of a show, in any mode and from anywhere (the Hub,
 the TV, the phone, Claude), and it goes off and stays off while the others carry on, and after the show too. Turn it
@@ -589,6 +601,7 @@ photos/             OneDrive photos: index, judge, pick, show
 sleep/              the music sleep timer (Spotify on the TV, the room winding down, the TV's own timer)
 spotify_queue/      Spotify's Up next for the Hub (the queue, jump, search and add), and what's playing when the Mac's away
 hostwatch/          the Hub's Server card: this machine's live logs and vitals, sent only while someone's looking
+readlater/          articles shared from the phone: fetched, kept as clean text and read aloud (Piper), for the TV and the Hub
 media/              torrents (qBittorrent) into a library Jellyfin streams to the TV: python -m media setup
 investments/        Hargreaves Lansdown, Trading 212, FT prices, fund exposure, Premium Bonds
 core/               the central state: SQLite, the API, publishing to Home Assistant, the task worker and its jobs

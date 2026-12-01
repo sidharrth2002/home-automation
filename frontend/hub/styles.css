@@ -69,7 +69,7 @@ body.dim .blob { opacity: .16; }
   grid-template-areas:
     "top top top top top top top top top top top top"
     "stack stack stack stack stack stack stack stack music music music music"
-    "calendar calendar calendar calendar calendar calendar calendar calendar calendar calendar calendar calendar"
+    "calendar calendar calendar calendar calendar calendar calendar calendar read read read read"
     "photos photos photos photos photos photos photos photos photos photos photos photos"
     "invest invest invest invest invest invest invest invest invest invest invest invest"
     "desk desk desk desk desk desk desk tv tv tv tv tv"
@@ -85,7 +85,7 @@ body.dim .blob { opacity: .16; }
 .no-music .hub { grid-template-areas:
     "top top top top top top top top top top top top"
     "stack stack stack stack stack stack stack stack stack stack stack stack"
-    "calendar calendar calendar calendar calendar calendar calendar calendar calendar calendar calendar calendar"
+    "calendar calendar calendar calendar calendar calendar calendar calendar read read read read"
     "photos photos photos photos photos photos photos photos photos photos photos photos"
     "invest invest invest invest invest invest invest invest invest invest invest invest"
     "desk desk desk desk desk desk desk tv tv tv tv tv"
@@ -94,20 +94,20 @@ body.dim .blob { opacity: .16; }
     "foot foot foot foot foot foot foot foot foot foot foot foot"; }
 .top { grid-area: top; } .room { grid-area: room; } .scenes { grid-area: scenes; }
 .music { grid-area: music; } .sleep { grid-area: sleep; } .desk { grid-area: desk; } .tv { grid-area: tv; }
-.health-card { grid-area: health; } .server-card { grid-area: server; } .foot { grid-area: foot; } .calendar { grid-area: calendar; } .photos-card { grid-area: photos; } .invest-card { grid-area: invest; }
+.health-card { grid-area: health; } .server-card { grid-area: server; } .foot { grid-area: foot; } .calendar { grid-area: calendar; } .photos-card { grid-area: photos; } .invest-card { grid-area: invest; } .read-card { grid-area: read; }
 
 @media (max-width: 1100px) {
   .hub { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas:
-    "top top" "room room" "scenes scenes" "sleep sleep" "calendar calendar" "photos photos" "invest invest" "music desk" "tv health" "server server" "foot foot"; }
+    "top top" "room room" "scenes scenes" "sleep sleep" "calendar calendar" "read read" "photos photos" "invest invest" "music desk" "tv health" "server server" "foot foot"; }
   .stack { display: contents; }
   .no-music .hub { grid-template-areas:
-    "top top" "room room" "scenes scenes" "sleep sleep" "calendar calendar" "photos photos" "invest invest" "desk desk" "tv health" "server server" "foot foot"; }
+    "top top" "room room" "scenes scenes" "sleep sleep" "calendar calendar" "read read" "photos photos" "invest invest" "desk desk" "tv health" "server server" "foot foot"; }
 }
 @media (max-width: 720px) {
   .hub { grid-template-columns: minmax(0, 1fr); grid-template-areas:
-    "top" "room" "scenes" "sleep" "music" "calendar" "photos" "invest" "desk" "tv" "health" "server" "foot"; }
+    "top" "room" "scenes" "sleep" "music" "calendar" "read" "photos" "invest" "desk" "tv" "health" "server" "foot"; }
   .no-music .hub { grid-template-areas:
-    "top" "room" "scenes" "sleep" "calendar" "photos" "invest" "desk" "tv" "health" "server" "foot"; }
+    "top" "room" "scenes" "sleep" "calendar" "read" "photos" "invest" "desk" "tv" "health" "server" "foot"; }
   .chips { justify-content: flex-end; }
   .chips .chip:nth-child(3) { display: none; }
 }
@@ -976,3 +976,33 @@ dialog.event.job-dlg[open] { display: flex; }
 .sunrise-switch[aria-pressed="true"] i { transform: translateX(18px); background: #fff4e6; }
 .paged .sunrise-ctl input[type="time"] { font-size: 16px; } /* or iOS zooms in */
 .paged .sunrise-note { visibility: hidden; } /* too narrow for it; the time and the switch say enough */
+
+/* ── read later ──────────────────────────────────────────────────── */
+.read-card { display: flex; flex-direction: column; min-width: 0; }
+.rl-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px;
+  max-height: 340px; overflow: auto; }
+.rl-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.rl-open { flex: 1; min-width: 0; display: grid; gap: 3px; text-align: left; padding: 8px 10px; border-radius: 10px; border: 0;
+  background: none; color: var(--ink); font: inherit; cursor: pointer; }
+.rl-open:hover:not(:disabled), .rl-open:focus-visible { background: rgba(255,255,255,.06); }
+.rl-open:disabled { cursor: default; }
+.rl-open b { font-weight: 500; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rl-open span { color: var(--ink-3); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rl-row.fetching b, .rl-row.failed b { color: var(--ink-2); }
+.rl-x { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none;
+  color: var(--ink-3); cursor: pointer; }
+.rl-x:hover { color: var(--ink); background: rgba(255,255,255,.08); }
+.rl-x svg { width: 14px; height: 14px; }
+.read-card .q-note { margin-bottom: 12px; line-height: 1.5; }
+.rl-add { margin-top: auto; }
+.tv-mode .rl-add { display: none; } /* no typing with a remote */
+dialog.event.reader-dlg { width: min(720px, calc(100vw - 32px)); max-height: min(92vh, 1000px); padding: 30px 34px 26px; }
+.reader-dlg .ev-cal i { background: var(--ink-3); box-shadow: none; }
+.rl-audio { width: 100%; margin: 0 0 22px; color-scheme: dark; }
+.rl-text { max-width: 64ch; }
+.rl-text p { margin: 0 0 1em; font-size: 16px; line-height: 1.7; color: var(--ink-2); }
+.rl-acts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; padding-top: 18px; border-top: 1px solid rgba(255,255,255,.07); }
+.rl-acts .ghost { height: 36px; display: inline-flex; align-items: center; padding: 0 14px; border-radius: 10px;
+  border: 1px solid var(--line); background: none; color: var(--ink-2); font: 13px var(--sans); text-decoration: none; cursor: pointer; }
+.rl-acts .ghost:hover { color: var(--ink); border-color: rgba(255,255,255,.3); }
+@media (max-width: 720px) { dialog.event.reader-dlg { padding: 26px 20px 22px; } .rl-text p { font-size: 17px; } }

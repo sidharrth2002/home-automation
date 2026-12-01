@@ -113,6 +113,8 @@ const I = {
   eye: svg(`<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>`),
   eyeOff: svg(`<path d="M3 3l18 18"/><path d="M10.6 5.1A10.6 10.6 0 0 1 12 5c6.4 0 10 7 10 7a17.7 17.7 0 0 1-3.2 4.2M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7a9.8 9.8 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>`),
   cal: svg(`<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>`),
+  book: svg(`<path d="M3 5.5c2.5-1.5 6-1.5 9 .5 3-2 6.5-2 9-.5V19c-2.5-1.5-6-1.5-9 .5-3-2-6.5-2-9-.5z"/><path d="M12 6v13.5"/>`),
+  x: svg(`<path d="M6 6l12 12M18 6L6 18"/>`),
   server: svg(`<rect x="3.5" y="4" width="17" height="7" rx="2"/><rect x="3.5" y="13" width="17" height="7" rx="2"/><path d="M7.5 7.5h.01M7.5 16.5h.01M11 7.5h5.5M11 16.5h5.5"/>`),
   bulb: svg(`<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>`),
 };
@@ -1353,6 +1355,12 @@ document.addEventListener("click", (ev) => {
   if (act === "tv-mute") return call("media_player", "volume_mute", { entity_id: TV, is_volume_muted: !at(TV, "is_volume_muted") });
   if (act === "tv-app") { toast(`Opening ${el.dataset.name}…`); return call("media_player", "play_media", { entity_id: TV, media_content_type: "app", media_content_id: v }); }
   if (act === "job") return openJob(Number(v));
+  if (act === "read-open") return openReader(v);
+  if (act === "read-done") {
+    if (READING === v) $("#reader").close();
+    toast("Removed from Read later");
+    return call("script", "read_later", { action: "done", id: v });
+  }
   if (act === "holding") {
     openHolding = { sedol: v, range: "1Y" };
     const dlg = $("#holding");
@@ -1381,6 +1389,7 @@ document.addEventListener("click", (ev) => {
   else if (act === "select") call(domain, "select_option", { entity_id: id, option: v });
 });
 document.addEventListener("input", (ev) => {
+  if (ev.target.matches?.(".rl-add input")) { readUrl = ev.target.value; return; }
   if (ev.target.matches?.(".q-search input")) queueQuery = ev.target.value;
   if (ev.target.matches?.(".pl-search input")) { // filter in place: no re-render, so the keyboard stays up
     plFilter = ev.target.value;
@@ -1390,6 +1399,16 @@ document.addEventListener("input", (ev) => {
   }
 });
 document.addEventListener("submit", (ev) => {
+  if (ev.target.closest?.("[data-form=read-add]")) {
+    ev.preventDefault();
+    const url = readUrl.trim();
+    if (!/^https?:\/\//i.test(url)) return toast("That isn't a web link");
+    readUrl = "";
+    ev.target.querySelector("input").value = "";
+    ev.target.querySelector("input").blur();
+    toast("Saving it to Read later…");
+    return call("script", "read_later", { action: "add", url });
+  }
   const form = ev.target.closest?.("[data-form=q-search]");
   if (!form) return;
   ev.preventDefault();
@@ -1733,13 +1752,67 @@ function startServer() {
   conn.addEventListener("ready", () => { if (SRV.watching) { SRV.watching = false; update(); } }); // after a reconnect: the backlog again
 }
 
+// Read later: articles shared from the phone (the readlater service fetches each and records it in the voice), to read
+// here or hear. The list is sensor.read_later; the text and the MP3 are files in HA's /local/read/ under random names.
+const READ = "sensor.read_later";
+let readUrl = ""; // the add box, kept across re-renders
+const readMeta = (a) => a.status === "fetching" ? "Fetching…" : a.status === "failed" ? esc(a.error ?? "Couldn't read it")
+  : [a.site && esc(a.site), a.minutes && `${a.minutes} min read`,
+     a.audio ? `${Math.max(1, Math.round((a.audio_s ?? 0) / 60))} min to listen` : a.error ? esc(a.error) : "recording the voice…"].filter(Boolean).join(" · ");
+section("#read", () => [READ], () => {
+  const items = at(READ, "items") ?? [];
+  const n = items.filter((a) => a.status !== "failed").length;
+  return `<div class="card-head"><div class="card-title">${I.book} Read later</div>
+      <span class="kicker">${n ? `${n} saved` : "Share a link from the phone"}</span></div>
+    ${items.length ? `<ol class="rl-list">${items.map((a) => `<li class="rl-row ${a.status}">
+        <button class="rl-open" ${a.status === "ready" ? `data-act="read-open" data-v="${esc(a.id)}"` : "disabled"}>
+          <b>${esc(a.title)}</b><span>${readMeta(a)}</span></button>
+        ${a.status === "ready" ? "" : `<button class="rl-x" data-act="read-done" data-v="${esc(a.id)}" aria-label="Remove">${I.x}</button>`}</li>`).join("")}</ol>`
+      : `<p class="q-note">Nothing saved. On the phone, Share → Read later: it's here and on the TV to read, or to listen to.</p>`}
+    <form class="q-search rl-add" data-form="read-add">
+      <input type="search" inputmode="url" name="url" placeholder="Paste a link to read later…" value="${esc(readUrl)}" enterkeyhint="go" autocomplete="off" aria-label="Add a link"></form>`;
+});
+
+// One article, as a quiet page: the voice at the top (it carries on where you left it, on this device), then the text
+let READING = null; // the open article's id
+const readPos = (id, t) => { try { return t == null ? Number(localStorage.getItem(`rl:${id}`)) || 0 : localStorage.setItem(`rl:${id}`, String(Math.floor(t))); } catch { return 0; } };
+async function openReader(id) {
+  const a = (at(READ, "items") ?? []).find((x) => x.id === id);
+  if (!a) return;
+  READING = id;
+  const dlg = $("#reader");
+  dlg.innerHTML = `<form method="dialog" class="ev-close"><button aria-label="Close">×</button></form>
+    <span class="ev-cal"><i></i>${[a.site && esc(a.site), a.minutes && `${a.minutes} min read`].filter(Boolean).join(" · ")}</span>
+    <h3>${esc(a.title)}</h3>
+    ${a.audio ? `<audio class="rl-audio" controls preload="metadata" src="${esc(a.audio)}"></audio>` : `<p class="job-meta">${esc(a.error ?? "The voice is still being recorded.")}</p>`}
+    <div class="rl-text"><p class="srv-empty">Fetching the text…</p></div>
+    <div class="rl-acts">${a.url ? `<a class="ghost" href="${esc(a.url)}" target="_blank" rel="noopener">Original page</a>` : ""}
+      <button class="ghost" data-act="read-done" data-v="${esc(a.id)}">Done · remove it</button></div>`;
+  dlg.showModal();
+  const audio = dlg.querySelector("audio");
+  if (audio) {
+    audio.addEventListener("loadedmetadata", () => { const t = readPos(id); if (t > 5 && t < audio.duration - 5) audio.currentTime = t; }, { once: true });
+    let saved = 0;
+    audio.addEventListener("timeupdate", () => { if (Math.abs(audio.currentTime - saved) > 5) readPos(id, saved = audio.currentTime); });
+  }
+  const text = DEMO ? demoArticle() : await fetch(a.text).then((r) => (r.ok ? r.json() : null), () => null);
+  if (READING !== id) return;
+  dlg.querySelector(".rl-text").innerHTML = text?.paragraphs?.length
+    ? text.paragraphs.map((p) => `<p>${esc(p)}</p>`).join("") : `<p class="srv-empty">Couldn't fetch the text.</p>`;
+}
+$("#reader")?.addEventListener("close", () => { $("#reader audio")?.pause(); READING = null; });
+const demoArticle = () => ({ paragraphs: [
+  "There is an hour before the street wakes up when nothing needs doing. The kettle ticks as it cools; the light is the colour of weak tea.",
+  "It is tempting to fill it. A list, a podcast, the news. But the point of the hour is that it is empty, and that emptiness is the thing you got up early for.",
+  "So leave the phone in the other room. Sit by the window. Let the day arrive at its own pace, and meet it when it does."] });
+
 // ── phone: the Hub as pages you swipe between, with a tab bar (the TV app's pages, roughly) ──
 // The cards move into a horizontal scroll-snap strip, one page per screen, each scrolling on its own; on a wider
 // screen they go back into the grid. Only the browser's own scrolling moves anything: nothing animates by itself.
 const PAGES = [
   ["home", "Home", I.home, [".top", ".stack"], ""],
   ["music", "Music", I.music, ["#music", "#sleep"], "Spotify isn't playing. Start something, or a scene, and it shows up here."],
-  ["today", "Today", I.cal, ["#calendar", "#photos"], "Nothing on today."],
+  ["today", "Today", I.cal, ["#calendar", "#read", "#photos"], "Nothing on today."],
   ["money", "Money", I.chart, ["#invest"], ""],
   ["devices", "Devices", I.tv, ["#tv", "#desk", "#health", "#foot"], ""],
 ];
