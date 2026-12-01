@@ -276,6 +276,9 @@ restart would trigger it.
 TV and the strip behind it rise from the faintest deep amber to a soft warm white, one gentle step a minute. Any scene,
 or switching the lamps off, stops it.
 
+**On this day.** The photo frame starts each day's set with photos taken on that date in past years, captioned
+"On this day · 2023 · 3 years ago", before the rest.
+
 **Switching a light off always wins.** Turn one off in the middle of a show, in any mode and from anywhere (the Hub,
 the TV, the phone, Claude), and it goes off and stays off while the others carry on, and after the show too. Turn it
 back on and the show has it again.
