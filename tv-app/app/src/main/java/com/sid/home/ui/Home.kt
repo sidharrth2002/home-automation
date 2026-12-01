@@ -110,7 +110,8 @@ enum class Page(val label: String, val icon: androidx.compose.ui.graphics.vector
  */
 @Composable
 fun HomeScreen(ctx: Ctx, connected: Boolean, events: List<kotlinx.serialization.json.JsonObject> = emptyList(), start: Page = Page.ROOM,
-               offline: String? = null, open: Page? = null, railOpen: Boolean = false, opened: () -> Unit = {}) {
+               offline: String? = null, open: Page? = null, railOpen: Boolean = false, saverAsked: Boolean = false,
+               saverShown: () -> Unit = {}, opened: () -> Unit = {}) {
     val palette = settled { ambientColours(ctx) }
     var holding by remember { mutableStateOf<String?>(null) }
     var allApps by remember { mutableStateOf(false) }
@@ -135,6 +136,12 @@ fun HomeScreen(ctx: Ctx, connected: Boolean, events: List<kotlinx.serialization.
         page = open
         opened()
         if (open == Page.ROOM) runCatching { kotlinx.coroutines.delay(250); first.requestFocus() }
+    }
+    // the sleep timer's music is playing: the night screen with its countdown (SleepConductor asks)
+    LaunchedEffect(saverAsked) {
+        if (!saverAsked) return@LaunchedEffect
+        allApps = false; holding = null; saver = true
+        saverShown()
     }
     val covered = rememberUpdatedState(saver)
     Box(Modifier.fillMaxSize().background(Hub.bg)) {

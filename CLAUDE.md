@@ -503,6 +503,11 @@ find). Testing takes over the TV screen, so ask first.
   Spotify app on it over adb (open_spotify_on_tv: Spotify only lists the TV while its app is up), and every call on
   the TV's device goes through Sleeper._spotify, which re-finds the TV on a 404 (it drops out or changes id when
   it dozes) and retries once.
+- The TV app doesn't rely on that adb (the TV switches debugging off when its Wi-Fi drops): SleepConductor.kt, started
+  by HomeButtonService (its own process, which may open activities from the background, with its own HaClient),
+  watches sensor.sleep_timer. `starting` → it opens Spotify (leanback intent); once playing (starting false) it waits
+  SETTLE_MS and opens HomeActivity with the `saver` extra → HomeApp.openSaver → HomeScreen shows the Screensaver,
+  which is SleepNight while the timer runs. `adb shell am start -n com.sid.home/.HomeActivity --ez saver true` shows it.
 - The sleep timer's start waits up to a minute for the TV in Spotify and reports `starting` meanwhile (the Hub and
   TV app say "Starting on the TV…"); a cancel or newer start during that wait wins (it crashed on a None timer).
 

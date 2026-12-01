@@ -365,7 +365,8 @@ playlist and a length). It wakes the TV if it's off, plays the playlist on it th
 fades in a straight line; at the end the music pauses, the volume goes back to where it was, and the TV and lights
 go off. The TV's own sleep timer is set over adb two minutes later, as a backup (the TCL setting
 `tcl_app_power_off_time_delay` is in milliseconds). A running timer survives a restart. While it runs, the Hub and
-the TV count down, the TV's screensaver becomes a near-black night screen with only the time left, and any button on
+the TV count down. The TV app follows the timer itself (no adb needed): it opens Spotify as the timer starts, and once
+the music plays it puts up the night screen, near-black with only the time left. Any button on
 it opens the Music page to pause or cancel. +15 min and Cancel are on every screen.
 
 `python -m spotify_queue` reports Spotify's queue to the Hub and handles `script.spotify_queue`: jump to a song in

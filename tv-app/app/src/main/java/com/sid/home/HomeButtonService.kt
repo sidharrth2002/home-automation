@@ -50,6 +50,11 @@ object HomeRedirect {
  * changes from Google TV's launcher (see res/xml/home_button.xml), never what's on screen. tv-app/home on|off.
  */
 class HomeButtonService : AccessibilityService() {
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        SleepConductor.start(this) // the sleep timer's Spotify and night screen: this process may open activities
+    }
+
     override fun onKeyEvent(event: KeyEvent): Boolean {
         if (event.keyCode != KeyEvent.KEYCODE_HOME) return false
         if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) HomeRedirect.openHub(this)
