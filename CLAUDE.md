@@ -145,6 +145,8 @@ find). Testing takes over the TV screen, so ask first.
   A light switched off by hand mid-show is held out of it (`Lights.hold`; service.py watches `call_service` events
   for light.turn_off/turn_on/toggle and maps entities to MACs from the entity registry, the cabinet strip to
   `BACKLIGHT`): no frames, off, and not restored at the end; turned back on, it rejoins. tests/test_music_hold.py.
+  Restoring after a show reads each lamp back (`restored`) and resends once if it didn't take, then asks HA to
+  update_entity the WiZ lights (the show bypasses HA, so its state could stay on the last frame).
 - TV: `media_player.smart_tv_pro` (Android TV Remote: power, keys, apps, volume steps only) and
   `media_player.sid_london_room_tv` (Google Cast: playing media, e.g. speech).
 - Music sync: `input_boolean.music_sync`, `input_select.music_sync_mode`, `sensor.music_sync_now_playing`,
