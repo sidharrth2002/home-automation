@@ -272,6 +272,10 @@ on quiet scenes. The *TV bias lighting* automation starts it when the TV turns o
 running) and stops it when the TV turns off, and only on a real off-to-on change, otherwise every Home Assistant
 restart would trigger it.
 
+**A sunrise to wake up to.** Set a time in the Hub (or ask Claude), and for the 20 minutes before it the lamps by the
+TV and the strip behind it rise from the faintest deep amber to a soft warm white, one gentle step a minute. Any scene,
+or switching the lamps off, stops it.
+
 **Switching a light off always wins.** Turn one off in the middle of a show, in any mode and from anywhere (the Hub,
 the TV, the phone, Claude), and it goes off and stays off while the others carry on, and after the show too. Turn it
 back on and the show has it again.

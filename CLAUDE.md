@@ -154,6 +154,11 @@ find). Testing takes over the TV screen, so ask first.
   opt-in, and only then do the Hub's and TV app's ambient glows take the album palette; otherwise they follow the lamps).
 - Liked Songs isn't a playlist to Spotify's API: sleep/spotify.py puts it first in sensor.spotify_playlists as
   `spotify:user:<id>:collection` (plays as a context like the app; only /me needed).
+- Sunrise alarm (2026-12-01): input_boolean.sunrise_alarm + input_datetime.sunrise_time; automations/sunrise_alarm.json
+  starts script.sunrise 20 min before (template trigger on now() vs today_at(time) - 20 min; not while away or with
+  music sync on): the TV lamps and TV strip step from 1 % 2200 K to 60 % 3000 K, one step a minute (ease-in curve);
+  every scene and the sleep lights turn it off; switching the lamps off by hand stops it. Hub: the Room card's
+  Sunrise row. Voice names: "sunrise alarm", "wake-up time".
 - Scripts: party/chill/movie/all_off, `music_command` (play/pause/skip), `welcome_home`, `sleep_mode` (lights only,
   never the TV: desk lamp off, then the TV lamps and strip step from a warm glow to dark over ~12 min; mode restart; every other
   scene starts with `script.turn_off script.sleep_mode` so it can't dim them later).

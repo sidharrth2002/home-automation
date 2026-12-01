@@ -132,6 +132,21 @@
         "light strip",
         "backlight"
       ]
+    },
+    "input_boolean.sunrise_alarm": {
+      "name": "Sunrise alarm",
+      "aliases": [
+        "Sunrise alarm",
+        "wake-up light",
+        "sunrise"
+      ]
+    },
+    "input_datetime.sunrise_time": {
+      "name": "Sunrise time",
+      "aliases": [
+        "Sunrise time",
+        "wake-up time"
+      ]
     }
   },
   "expose": [

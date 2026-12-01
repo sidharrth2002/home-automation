@@ -975,3 +975,4 @@ dialog.event.job-dlg[open] { display: flex; }
 .sunrise-switch[aria-pressed="true"] { background: rgba(255,184,107,.55); }
 .sunrise-switch[aria-pressed="true"] i { transform: translateX(18px); background: #fff4e6; }
 .paged .sunrise-ctl input[type="time"] { font-size: 16px; } /* or iOS zooms in */
+.paged .sunrise-note { visibility: hidden; } /* too narrow for it; the time and the switch say enough */
