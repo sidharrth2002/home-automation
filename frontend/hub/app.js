@@ -333,8 +333,10 @@ section("#music", () => [SYNC, MODE, COLOURS, SENS, LAT, NOW, TV, QUEUE, SEARCH]
   const art = at(NOW, "entity_picture");
   const palette = at(NOW, "palette") ?? [];
   const modes = at(MODE, "options") ?? ["auto", "calm", "party", "tv", "classic"];
-  // Only there while there's music: Spotify playing, or a show running off the room's sound. Scenes start it.
-  const shown = playing || (sync && mode !== "tv");
+  // Only there while there's music: Spotify playing or paused (so play is still there to press), or a show running
+  // off the room's sound. Scenes start it.
+  const paused = at(NOW, "player_state") === "paused" && !!title && title !== "Nothing playing";
+  const shown = playing || paused || (sync && mode !== "tv");
   $("#music").hidden = !shown;
   document.documentElement.classList.toggle("no-music", !shown);
   if (!shown) return "";
