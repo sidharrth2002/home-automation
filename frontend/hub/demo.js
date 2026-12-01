@@ -157,6 +157,8 @@ export function demo(now = Date.now()) {
   put("input_boolean.guest_photos", "on", {});
   put("sensor.photo_frame", 0, { guest: true, photos: [], updated: iso(now) });
   put("sensor.photo_library", 64, { looked_at: 11240, remaining: 6310, last_batch: 150, updated: iso(now - 20 * 60000), unit_of_measurement: "%" });
+  put("input_boolean.sunrise_alarm", "on", { friendly_name: "Sunrise alarm" });
+  put("input_datetime.sunrise_time", "07:30:00", { friendly_name: "Sunrise time" });
   put("sensor.core_tasks", 1, { counts: { done: 41, running: 1 }, recent: [
     { id: 52, kind: "agent", title: "Summarise the budget spreadsheets", status: "running", progress: 0.6, message: "working (14 steps)", created_by: "claude", created_at: iso(now - 4 * 60000), started_at: iso(now - 4 * 60000) },
     { id: 51, kind: "agent", title: "Find three quiet cafés near the office", status: "done", progress: 1, created_by: "claude", created_at: iso(now - 3 * 3600000), finished_at: iso(now - 3 * 3600000 + 40000) },

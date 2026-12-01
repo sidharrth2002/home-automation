@@ -1,0 +1,47 @@
+{
+  "alias": "Sunrise",
+  "icon": "mdi:weather-sunset-up",
+  "description": "A gentle wake-up: the TV lamps and the TV strip come on at the faintest deep amber and brighten in steps (WiZ can't fade) over 20 minutes to a soft warm white, finishing at the sunrise time. Started by the sunrise_alarm automation 20 minutes before input_datetime.sunrise_time. Any scene cancels it (script.turn_off script.sunrise), and so does switching the lamps off by hand. Music sync is left alone if it's running.",
+  "mode": "restart",
+  "sequence": [
+    {
+      "repeat": {
+        "count": 20,
+        "sequence": [
+          {
+            "if": [
+              {
+                "condition": "template",
+                "value_template": "{{ repeat.index > 1 and is_state('light.wiz_rgbw_tunable_624d4e', 'off') and is_state('light.wiz_rgbw_tunable_4b472c', 'off') and is_state('light.tv_strip', 'off') }}"
+              }
+            ],
+            "then": [
+              {
+                "stop": "switched off by hand"
+              }
+            ]
+          },
+          {
+            "action": "light.turn_on",
+            "target": {
+              "entity_id": [
+                "light.wiz_rgbw_tunable_624d4e",
+                "light.wiz_rgbw_tunable_4b472c",
+                "light.tv_strip"
+              ]
+            },
+            "data": {
+              "brightness_pct": "{{ (1 + 59 * ((repeat.index - 1) / 19) ** 1.6) | round(0) | int }}",
+              "color_temp_kelvin": "{{ (2200 + 800 * (repeat.index - 1) / 19) | round(-1) | int }}"
+            }
+          },
+          {
+            "delay": {
+              "minutes": 1
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

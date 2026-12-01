@@ -77,5 +77,22 @@
       "mode": "slider",
       "initial": 75
     }
+  },
+  {
+    "entity_id": "input_boolean.sunrise_alarm",
+    "create": {
+      "name": "Sunrise alarm",
+      "icon": "mdi:weather-sunset-up"
+    }
+  },
+  {
+    "entity_id": "input_datetime.sunrise_time",
+    "create": {
+      "name": "Sunrise time",
+      "icon": "mdi:alarm",
+      "has_date": false,
+      "has_time": true,
+      "initial": "07:30:00"
+    }
   }
 ]
