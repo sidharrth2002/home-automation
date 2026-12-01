@@ -618,9 +618,9 @@ find). Testing takes over the TV screen, so ask first.
   resolve from HA; the integration was added by IP). USB only for a first flash (/dev/cu.usbserial-*).
 - Wi-Fi is never in the repo: the board's captive portal ("Bedside setup") takes it from a phone. 2.4 GHz only.
 - The board only reports; behaviour is in automations/bedside_*.json: the dial (sensor.bedside_dial, pot on A0,
-  inverted in firmware so clockwise = brighter, sent only on ≥2-point moves) sets brightness of lamps that are on; under 3 %
-  it switches them off and keeps their ids in input_text.bedside_dial_lamps, and up from there turns those back on
-  (always both TV lamps, plus any others kept); it ignores the first reading after a reconnect; binary_sensor.bedside_sleep_button
+  inverted in firmware so clockwise = brighter, sent only on ≥2-point moves) controls the lights that were on when a turn began (first reading after 20 s
+  of rest; ids in input_text.bedside_dial_lamps): all follow it, under 3 % off, above it on at its level; nothing on
+  at the start = the set it last turned off, else the two TV lamps; 0.2 s settle, then one command to all; it ignores the first reading after a reconnect; binary_sensor.bedside_sleep_button
   (GPIO0 to GND, no button wired yet) runs script.sleep_mode; the module's blue LED glows while sensor.sleep_timer is on.
 - Music sync, while on, sets brightness itself and overrides the dial.
 - Next: a VS1838B receiver for the kit's IR remote (the user's kit has the KY-022 carrier board but no sensor).

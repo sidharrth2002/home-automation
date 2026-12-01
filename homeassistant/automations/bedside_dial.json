@@ -1,7 +1,7 @@
 {
   "id": "bedside_dial",
   "alias": "Bedside: dial sets the lamps' brightness",
-  "description": "The bedside box's dial (esphome/bedside.yaml, a potentiometer, 0-100 %, sent only when it moves) sets the brightness of the room's lamps that are on. Turned right down (under 3 %), it switches them off and remembers which they were (input_text.bedside_dial_lamps); turned up while they're off, those come back on (like a dimmer: above zero is on) at the dial's brightness (always both TV lamps, plus any others it switched off). A reading after the box reconnects is ignored, so it can't undo a scene by itself. It waits 0.2 s for the dial to settle (a newer reading restarts it), then sends every lamp one command together: a reading every 150 ms each sent to every lamp queued up differently in each, so they drifted apart.",
+  "description": "The bedside box's dial (esphome/bedside.yaml, a potentiometer, 0-100 %, sent only when it moves) controls the lights that were on when it was first touched: a reading after it has rested SESSION_S (20 s) starts a turn and keeps those lights' ids in input_text.bedside_dial_lamps. During the turn they all follow the dial; under 3 % they switch off, and above it they're all on at the dial's level (so turning back up brings back exactly that set). Touched with nothing on: the set the dial itself last switched off, or else the two TV lamps. It waits 0.2 s for the dial to settle (a newer reading restarts the wait) and then sends every light one command together, so they move in step. A reading after the box reconnects is ignored, so it can't undo a scene by itself.",
   "mode": "restart",
   "triggers": [
     {
@@ -17,13 +17,58 @@
   ],
   "variables": {
     "level": "{{ trigger.to_state.state | int }}",
-    "lamps": "{{ ['light.wiz_rgbw_tunable_624d4e', 'light.desk_lamp', 'light.wiz_rgbw_tunable_4b472c', 'light.tv_strip', 'light.tv_backlight'] | select('is_state', 'on') | list }}",
-    "remembered": "{{ (states('input_text.bedside_dial_lamps') or '').split(',') | select('in', ['light.wiz_rgbw_tunable_624d4e', 'light.desk_lamp', 'light.wiz_rgbw_tunable_4b472c', 'light.tv_strip', 'light.tv_backlight']) | list }}"
+    "on_now": "{{ ['light.wiz_rgbw_tunable_624d4e', 'light.desk_lamp', 'light.wiz_rgbw_tunable_4b472c', 'light.tv_strip', 'light.tv_backlight'] | select('is_state', 'on') | list }}",
+    "new_turn": "{{ (now() - trigger.from_state.last_changed).total_seconds() > 20 }}"
   },
   "actions": [
     {
+      "if": [
+        {
+          "condition": "template",
+          "value_template": "{{ new_turn and on_now | count > 0 }}"
+        }
+      ],
+      "then": [
+        {
+          "action": "input_text.set_value",
+          "target": {
+            "entity_id": "input_text.bedside_dial_lamps"
+          },
+          "data": {
+            "value": "{{ on_now | join(',') }}"
+          }
+        }
+      ],
+      "else": [
+        {
+          "if": [
+            {
+              "condition": "template",
+              "value_template": "{{ new_turn and trigger.from_state.state | int >= 3 }}"
+            }
+          ],
+          "then": [
+            {
+              "action": "input_text.set_value",
+              "target": {
+                "entity_id": "input_text.bedside_dial_lamps"
+              },
+              "data": {
+                "value": ""
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "delay": {
         "milliseconds": 200
+      }
+    },
+    {
+      "variables": {
+        "set": "{% set k = (states('input_text.bedside_dial_lamps') or '').split(',') | select('in', ['light.wiz_rgbw_tunable_624d4e', 'light.desk_lamp', 'light.wiz_rgbw_tunable_4b472c', 'light.tv_strip', 'light.tv_backlight']) | list %}{{ k if k | count else ['light.wiz_rgbw_tunable_624d4e', 'light.wiz_rgbw_tunable_4b472c'] }}"
       }
     },
     {
@@ -37,68 +82,27 @@
           ],
           "sequence": [
             {
-              "condition": "template",
-              "value_template": "{{ lamps | count > 0 }}"
-            },
-            {
-              "action": "input_text.set_value",
-              "target": {
-                "entity_id": "input_text.bedside_dial_lamps"
-              },
-              "data": {
-                "value": "{{ lamps | join(',') }}"
-              }
-            },
-            {
               "action": "light.turn_off",
               "target": {
-                "entity_id": "{{ lamps }}"
+                "entity_id": "{{ set | select('is_state', 'on') | list }}"
               },
               "data": {
                 "transition": 0.3
               }
             }
           ]
-        },
+        }
+      ],
+      "default": [
         {
-          "conditions": [
-            {
-              "condition": "template",
-              "value_template": "{{ lamps | count == 0 }}"
-            }
-          ],
-          "sequence": [
-            {
-              "action": "light.turn_on",
-              "target": {
-                "entity_id": "{{ (['light.wiz_rgbw_tunable_624d4e', 'light.wiz_rgbw_tunable_4b472c'] + remembered) | unique | list }}"
-              },
-              "data": {
-                "brightness_pct": "{{ level }}",
-                "transition": 0.3
-              }
-            }
-          ]
-        },
-        {
-          "conditions": [
-            {
-              "condition": "template",
-              "value_template": "{{ lamps | count > 0 }}"
-            }
-          ],
-          "sequence": [
-            {
-              "action": "light.turn_on",
-              "target": {
-                "entity_id": "{{ lamps }}"
-              },
-              "data": {
-                "brightness_pct": "{{ level }}",
-                "transition": 0.3
-              }
-            }
-          ]
+          "action": "light.turn_on",
+          "target": {
+            "entity_id": "{{ set }}"
+          },
+          "data": {
+            "brightness_pct": "{{ level }}",
+            "transition": 0.3
+          }
         }
       ]
     }
