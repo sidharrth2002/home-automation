@@ -390,6 +390,7 @@ section("#music", () => [SYNC, MODE, COLOURS, SENS, LAT, NOW, TV, QUEUE, SEARCH]
 });
 
 // sleep timer: fall asleep to a Spotify playlist on the TV (the sleep service runs it; see sleep/__main__.py)
+const DIAL = "sensor.bedside_dial"; // the bedside box's dial: unavailable while the board is offline
 const SLEEP_T = "sensor.sleep_timer";
 const PLAYLISTS = "sensor.spotify_playlists";
 const SLEEP_LENGTHS = [30, 45, 60, 90];
@@ -1050,7 +1051,7 @@ if (AMBIENT) setInterval(() => { quote = QUOTES[Math.floor(Math.random() * QUOTE
 const ago = (ms) => { const m = Math.round(ms / 60000); return !Number.isFinite(m) ? "no refresh yet" : m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 2880 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
 const upFor = (ms) => { const m = Math.floor(ms / 60000); return m < 60 ? `${m} min` : m < 2880 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${Math.floor(m / 1440)} d`; };
 const ageMs = (iso) => iso ? Date.now() - new Date(iso).getTime() : Infinity;
-section("#health", () => [HEALTH, HEALTH_MAC, INVEST, T212, TASKS, BONDS, PHOTOS, LIBRARY, GUEST, SYNC, MODE, HOME, WEATHER, TV, ...LIGHTS.map((l) => l.id), ...calIds()], () => {
+section("#health", () => [HEALTH, HEALTH_MAC, INVEST, T212, TASKS, BONDS, PHOTOS, LIBRARY, GUEST, SYNC, MODE, HOME, WEATHER, TV, DIAL, ...LIGHTS.map((l) => l.id), ...calIds()], () => {
   const h = S[HEALTH];
   const ha = h?.attributes ?? {};
   const hAge = ageMs(ha.updated);
@@ -1120,6 +1121,11 @@ section("#health", () => [HEALTH, HEALTH_MAC, INVEST, T212, TASKS, BONDS, PHOTOS
   const tvTile = !S[TV] || S[TV].state === "unavailable" ? ["warn", "TV", "Unreachable"]
     : ["ok", "TV", is(TV, "on") ? `On · ${esc((APPS[at(TV, "app_id")] ?? [])[0] ?? "app")}` : "Standby"];
 
+  // the bedside box (an ESP8266 on Wi-Fi, ESPHome): its dial's sensor goes unavailable when the board is unplugged or offline
+  const dial = S[DIAL];
+  const bedside = !dial ? null : dial.state === "unavailable" ? ["warn", "Bedside box", "Offline · unplugged, or off the Wi-Fi"]
+    : ["ok", "Bedside box", `Online · dial at ${Math.round(+dial.state || 0)}%`];
+
   const tiles = [
     conn?.connected ? ["ok", "Home Assistant", `Connected${conn.haVersion ? ` · ${esc(conn.haVersion)}` : ""}`] : ["bad", "Home Assistant", "Reconnecting…"],
     sup,
@@ -1132,6 +1138,7 @@ section("#health", () => [HEALTH, HEALTH_MAC, INVEST, T212, TASKS, BONDS, PHOTOS
     feedTile("Trading 212", T212, "investments", 90, 300),
     photosTile(svcTile), bondsTile(),
     cal, weather, bulbs, tvTile,
+    ...(bedside ? [bedside] : []),
   ];
   const bad = tiles.filter((t) => t[0] === "bad").length;
   const warn = tiles.filter((t) => t[0] === "warn").length;

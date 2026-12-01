@@ -116,6 +116,7 @@ export function demo(now = Date.now()) {
     "Slow piano", "Lo-fi nights", "Ambient drift", "Sunday morning", "Deep focus", "Cooking", "Late train home",
     "Road trip", "Quiet guitar", "Morning coffee"].map((name, i) => ({ name, uri: `spotify:playlist:demo${i}`, image: null })) });
   put("sensor.sleep_timer", "off", { friendly_name: "Sleep timer" });
+  put("sensor.bedside_dial", 55, { friendly_name: "Bedside Dial", unit_of_measurement: "%" });
   // Read later: made-up articles on made-up sites
   put("sensor.read_later", 3, { friendly_name: "Read later", items: [
     { id: "d1", title: "The case for slow mornings", site: "The Quiet Review", minutes: 6, status: "ready", text: "", audio: "demo-voice.mp3", audio_s: 470, added: (now - 3600e3) / 1000 },

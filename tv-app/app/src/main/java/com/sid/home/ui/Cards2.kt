@@ -389,7 +389,10 @@ fun HealthCard(ctx: Ctx, connected: Boolean, calendars: Int, modifier: Modifier 
         if (down.isEmpty()) Triple(Lvl.OK, "Bulbs", "All ${Ids.lights.size} reachable") else if (down.size == Ids.lights.size) Triple(Lvl.BAD, "Bulbs", "None reachable")
         else Triple(Lvl.WARN, "Bulbs", "${down.joinToString { it.second }} unreachable"),
         if (tvE == null || tvE.state == "unavailable") Triple(Lvl.WARN, "TV", "Unreachable") else Triple(Lvl.OK, "TV", if (tvE.state == "on") "On" else "Standby"),
-    )
+    ) + listOfNotNull(ctx.s["sensor.bedside_dial"]?.let { d -> // the bedside box: its dial goes unavailable while the board is offline
+        if (d.state == "unavailable") Triple(Lvl.WARN, "Bedside box", "Offline · unplugged, or off the Wi-Fi")
+        else Triple(Lvl.OK, "Bedside box", "Online · dial at ${d.state.toDoubleOrNull()?.toInt() ?: 0}%")
+    })
     val bad = tiles.count { it.first == Lvl.BAD }; val warn = tiles.count { it.first == Lvl.WARN }
     HubCard(modifier) {
         CardHead("System health", HubIcons.pulse) {

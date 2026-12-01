@@ -93,4 +93,11 @@ class ScreensTest {
         val home = demo()
         paparazzi.snapshot { com.sid.home.ui.ReaderView(Ctx(home.entities.value, Demo) {}, "d1") {} }
     }
+
+    /** Desk & health, with the bedside box online: every health tile has to fit the page. */
+    @Test
+    fun health() {
+        val home = demo().also { it.put(com.sid.home.ha.Entity("sensor.bedside_dial", "55")) }
+        paparazzi.snapshot { HomeScreen(Ctx(home.entities.value, Demo) {}, connected = true, events = home.events.value, start = com.sid.home.ui.Page.HOME) }
+    }
 }
