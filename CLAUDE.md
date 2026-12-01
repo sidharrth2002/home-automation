@@ -93,6 +93,9 @@ spotify_queue/        Spotify's Up next for the Hub: sensor.spotify_queue/_searc
                       from Spotify's player (any device) and the transport buttons (music_sync_command)
 hostwatch/            the Hub's Server card (desktop only): this machine's logs (logs/*.log, docker logs, journalctl) and vitals,
                       as `hostwatch` events, only while a Hub fires `hostwatch_watch` (every 15 s; {hello} = send the backlog)
+readlater/            Read later: home_read_later {add url | done id} (script.read_later, the share-sheet webhook) →
+                      fetch (public addresses only) → trafilatura → www/read/<token>.json + Piper (Wyoming :10200) → lame MP3;
+                      sensor.read_later {items}; data/read_later.json; tests.test_readlater
 photos/               OneDrive photos via Microsoft Graph: picks a few good ones (faces, people, you) for the Hub
 widget/               iPhone Scriptable widget (home.js) + its feed, webhook actions and signed Shortcuts (__main__.py)
 presence/             phone-on-Wi-Fi home/away (needs PRESENCE_PHONE_MAC; not currently running)
@@ -115,7 +118,7 @@ bin/ha states <filter>                        # look at entities
 bin/ha call light.turn_on light.desk_lamp brightness_pct=30
 .venv/bin/python -m tests.test_analysis       # also: test_investments, test_t212, test_widget, test_announce,
                                               #   test_photos, test_backlight, test_hostwatch,
-                                              #   test_music_hold
+                                              #   test_music_hold, test_readlater
 node tests/widget_smoke.js                    # widget script against a strict Scriptable stand-in
 HARNESS_FEED=<feed.json> WIDGET_JS=data/widget/Home.js node tests/widget_smoke.js   # which taps a fresh draw gets
 .venv/bin/python -m widget install --copy     # widget script with the private addresses filled in, to the clipboard
@@ -462,6 +465,26 @@ find). Testing takes over the TV screen, so ask first.
 - `tv-app/app/src/debug/res/` is a git-ignored overlay for personal resources (the launcher banner with the user's
   photo). The committed banner in `src/main` must stay generic. Personal photos (`*.heic`) are git-ignored and blocked
   by the commit guard.
+
+## Read later (readlater/)
+
+- Event `home_read_later`: {action: add, url} from script.read_later (the Hub's paste box) or the webhook automation
+  `read_later_share` (built by readlater.automation_config, pushed by apply like widget_actions: its id is an HMAC of
+  data/widget/key, so it isn't in the repo; not local_only, the phone shares from anywhere). {action: done, id} removes it.
+- `public_url` refuses anything that resolves to a non-global address, and each redirect is checked again (the webhook
+  is reachable through the tunnel, so it must never become a way to fetch LAN pages).
+- trafilatura default settings, then favor_recall when under 80 words (old-style pages like paulgraham.com come out
+  empty with favor_precision). The headline repeated as the first paragraph is dropped.
+- Voice: Wyoming straight to the piper container on 127.0.0.1:10200 (`synthesize` → audio-start/chunk/stop), ~1200
+  characters per call, streamed into `lame` (apt; 48 kb/s mono, ~1.2 MB per 3 min); a WAV where lame is missing
+  (tests). ~8× faster than real time on the mini PC. MAX_CHARS 60k (about an hour); KEEP 25 articles.
+- Files: homeassistant/config/www/read/<random>.json|.mp3, served unauthenticated at /local/read/ (random names, like
+  the photos). The sensor carries their paths (`text`, `audio`); the TV app prefixes HA_URL.
+- UIs: the Hub's #read card (desktop beside the calendar; the phone's Today page) and #reader dialog (audio position per
+  article in localStorage); the TV app's Today page ReadLaterCard + ReaderView (MediaPlayer, position in
+  SharedPreferences "read_later", up/down scroll the text). `python -m readlater add <url>` tries the extraction alone.
+- The phone: `python -m readlater shortcut` (macOS: `shortcuts sign`) writes data/widget/shortcuts/Read later.shortcut,
+  a share-sheet (ActionExtension, URLs) shortcut that POSTs {url} to PUBLIC_URL's webhook. AirDrop it to the phone.
 
 ## Spotify queue (spotify_queue/)
 

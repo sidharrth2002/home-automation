@@ -116,6 +116,7 @@ fun HomeScreen(ctx: Ctx, connected: Boolean, events: List<kotlinx.serialization.
     var holding by remember { mutableStateOf<String?>(null) }
     var allApps by remember { mutableStateOf(false) }
     var saver by remember { mutableStateOf(false) }
+    var reading by remember { mutableStateOf<String?>(null) } // an article open from Read later
     // opened from Home's music card: focus moves to the Music page's controls (not when browsing the rail, which keeps it)
     var focusMusic by remember { mutableStateOf(false) }
     val musicFocus = remember { androidx.compose.ui.focus.FocusRequester() }
@@ -132,7 +133,7 @@ fun HomeScreen(ctx: Ctx, connected: Boolean, events: List<kotlinx.serialization.
     // asked from outside (the Home button, or adb): that page, with nothing left open over it
     LaunchedEffect(open) {
         if (open == null) return@LaunchedEffect
-        saver = false; allApps = false; holding = null
+        saver = false; allApps = false; holding = null; reading = null
         page = open
         opened()
         if (open == Page.ROOM) runCatching { kotlinx.coroutines.delay(250); first.requestFocus() }
@@ -177,7 +178,10 @@ fun HomeScreen(ctx: Ctx, connected: Boolean, events: List<kotlinx.serialization.
                             Page.LIGHTS -> RoomCard(ctx)
                             Page.TODAY -> Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                                 if (ctx.s.keys.any { it.startsWith("calendar.") }) CalendarCard(ctx, events)
-                                PhotosCard(ctx, Modifier.weight(1f))
+                                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                    PhotosCard(ctx, Modifier.weight(1.7f))
+                                    if (articles(ctx).any { it.status != "failed" }) ReadLaterCard(ctx, Modifier.weight(1f)) { reading = it }
+                                }
                             }
                             Page.MONEY -> MoneyCard(ctx) { holding = it }
                             Page.ALLOCATION -> AllocationCard(ctx)
@@ -191,6 +195,7 @@ fun HomeScreen(ctx: Ctx, connected: Boolean, events: List<kotlinx.serialization.
                 }
                 Rail(page, railItems, connected, railOpen, onRest = { page = it }, onPick = { page = it })
                 holding?.let { HoldingView(ctx, it) { holding = null } }
+                reading?.let { ReaderView(ctx, it) { reading = null } }
                 if (allApps) AppsGrid(ctx) { allApps = false }
             }
         }

@@ -79,4 +79,18 @@ class ScreensTest {
         val home = demo()
         paparazzi.snapshot { HomeScreen(Ctx(home.entities.value, Demo) {}, connected = true, start = com.sid.home.ui.Page.LIGHTS) }
     }
+
+    /** Today: the calendar, then the photos beside Read later. */
+    @Test
+    fun today() {
+        val home = demo()
+        paparazzi.snapshot { HomeScreen(Ctx(home.entities.value, Demo) {}, connected = true, events = home.events.value, start = com.sid.home.ui.Page.TODAY) }
+    }
+
+    /** An article open from Read later (its text comes from the server, so here it's still fetching). */
+    @Test
+    fun reader() {
+        val home = demo()
+        paparazzi.snapshot { com.sid.home.ui.ReaderView(Ctx(home.entities.value, Demo) {}, "d1") {} }
+    }
 }

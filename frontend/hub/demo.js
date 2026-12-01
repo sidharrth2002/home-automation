@@ -116,6 +116,11 @@ export function demo(now = Date.now()) {
     "Slow piano", "Lo-fi nights", "Ambient drift", "Sunday morning", "Deep focus", "Cooking", "Late train home",
     "Road trip", "Quiet guitar", "Morning coffee"].map((name, i) => ({ name, uri: `spotify:playlist:demo${i}`, image: null })) });
   put("sensor.sleep_timer", "off", { friendly_name: "Sleep timer" });
+  // Read later: made-up articles on made-up sites
+  put("sensor.read_later", 3, { friendly_name: "Read later", items: [
+    { id: "d1", title: "The case for slow mornings", site: "The Quiet Review", minutes: 6, status: "ready", text: "", audio: "demo-voice.mp3", audio_s: 470, added: (now - 3600e3) / 1000 },
+    { id: "d2", title: "What a year of growing tomatoes taught me about patience", site: "Allotment Notes", minutes: 11, status: "ready", text: "", audio: null, added: (now - 7200e3) / 1000 },
+    { id: "d3", title: "https://example.org/long-read", site: "example.org", status: "fetching", added: now / 1000 }] });
   // Up next: made-up songs by made-up artists, no covers
   put("sensor.spotify_queue", 8, { friendly_name: "Spotify queue", now: { name: "Neon Tide", artist: "The Midnight Arcs", image: null, uri: "spotify:track:demo" },
     queue: [["Glass Harbour", "Low Tide Club"], ["Paper Satellites", "The Midnight Arcs"], ["Slow Motion Summer", "Velvet Atlas"],

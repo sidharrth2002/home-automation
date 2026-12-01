@@ -79,6 +79,10 @@ def apply_widget_actions(token):
     cfg = automation_config()
     rest(token, f"/api/config/automation/config/{cfg['id']}", cfg)
     print("automation: widget_actions")
+    from readlater.__main__ import automation_config as read_later  # the share sheet's webhook, the same way
+    cfg = read_later()
+    rest(token, f"/api/config/automation/config/{cfg['id']}", cfg)
+    print("automation: read_later_share")
 
 
 def ensure_icloud_calendar(token):
