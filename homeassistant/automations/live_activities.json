@@ -50,7 +50,7 @@
               "data": {
                 "title": "Sleep timer",
                 "message": "{% set p = state_attr('sensor.sleep_timer', 'playlist') or 'Spotify' %}{% if state_attr('sensor.sleep_timer', 'starting') %}Starting {{ p }} on the TV…{% else %}{{ p }} · until {{ as_timestamp(state_attr('sensor.sleep_timer', 'ends_at'), 0) | timestamp_custom('%H:%M') }}{% endif %}",
-                "data": "{% set ends = as_timestamp(state_attr('sensor.sleep_timer', 'ends_at'), 0) | int(0) %}{% set out = {'tag': 'sleep_timer', 'live_update': true, 'silent': true, 'notification_icon': 'mdi:bed-clock', 'notification_icon_color': '#b9a7ff', 'progress_bar_color': '#b9a7ff', 'url': '/local/hub/index.html?app#music'} %}{% if ends and not state_attr('sensor.sleep_timer', 'starting') %}{% set out = dict(out, chronometer=true, when=ends, progress=(ends - as_timestamp(now())) | int, progress_max=(state_attr('sensor.sleep_timer', 'minutes') | int(30)) * 60) %}{% endif %}{{ out }}"
+                "data": "{% set ends = as_timestamp(state_attr('sensor.sleep_timer', 'ends_at'), 0) | int(0) %}{% set out = {'tag': 'sleep_timer', 'live_update': true, 'silent': true, 'notification_icon': 'mdi:bed-clock', 'notification_icon_color': '#b9a7ff', 'progress_bar_color': '#b9a7ff', 'url': '__HUB__#music'} %}{% if ends and not state_attr('sensor.sleep_timer', 'starting') %}{% set out = dict(out, chronometer=true, when=ends, progress=(ends - as_timestamp(now())) | int, progress_max=(state_attr('sensor.sleep_timer', 'minutes') | int(30)) * 60) %}{% endif %}{{ out }}"
               }
             }
           ]
@@ -110,7 +110,7 @@
               "data": {
                 "title": "{{ trigger.event.data.title | default('Job') }}",
                 "message": "{{ trigger.event.data.message | default('Running') }}",
-                "data": "{% set d = trigger.event.data %}{% set out = {'tag': d.tag, 'live_update': true, 'silent': true, 'notification_icon': 'mdi:cog-play-outline', 'notification_icon_color': '#7fd1b9', 'progress_bar_color': '#7fd1b9', 'progress_bar_direction': 'increasing', 'url': '/local/hub/index.html?app#devices'} %}{% if d.progress is defined and d.progress is not none %}{% set out = dict(out, progress=d.progress | int, progress_max=100) %}{% endif %}{{ out }}"
+                "data": "{% set d = trigger.event.data %}{% set out = {'tag': d.tag, 'live_update': true, 'silent': true, 'notification_icon': 'mdi:cog-play-outline', 'notification_icon_color': '#7fd1b9', 'progress_bar_color': '#7fd1b9', 'progress_bar_direction': 'increasing', 'url': '__HUB__#devices'} %}{% if d.progress is defined and d.progress is not none %}{% set out = dict(out, progress=d.progress | int, progress_max=100) %}{% endif %}{{ out }}"
               }
             }
           ]

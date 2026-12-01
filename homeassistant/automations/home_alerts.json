@@ -174,7 +174,7 @@
             "message": "{{ messages[problem] }}",
             "data": {
               "tag": "{{ problem }}",
-              "url": "/local/hub/index.html?app#devices",
+              "url": "__HUB__#devices",
               "push": {
                 "interruption-level": "{{ 'passive' if night else 'active' }}"
               }

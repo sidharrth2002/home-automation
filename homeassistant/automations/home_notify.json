@@ -18,7 +18,7 @@
         "message": "{{ trigger.event.data.message }}",
         "data": {
           "tag": "{{ trigger.event.data.tag | default('job') }}",
-          "url": "/local/hub/index.html?app",
+          "url": "__HUB__",
           "push": {"interruption-level": "{{ 'passive' if night else 'active' }}"}
         }
       }

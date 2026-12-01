@@ -476,6 +476,9 @@ find). Testing takes over the TV screen, so ask first.
   not created by a schedule, only after LIVE_AFTER_S (20 s), at most every LIVE_EVERY_S (60 s) and only when changed;
   at the end {tag, end: true} then a home_notify Done/Failed (same tag). tests.test_live_activities.
 - Check templates against the live HA with POST /api/template (variables can stand in for `trigger`).
+- Notification links: automations write `__HUB__` (+ #page); apply fills in PUBLIC_URL/local/hub/index.html?app
+  (hub_link). A full https link inside the manifest scope (/local/hub/) opens the Hub saved to the home screen
+  (iOS 26+); a relative path would open inside the HA app instead. The domain stays out of the repo.
 
 ## Read later (readlater/)
 
