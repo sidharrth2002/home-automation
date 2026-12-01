@@ -1,7 +1,7 @@
 {
   "id": "bedside_dial",
   "alias": "Bedside: dial sets the lamps' brightness",
-  "description": "The bedside box's dial (esphome/bedside.yaml, a potentiometer, 0-100 %, sent only when it moves) sets the brightness of the room's lamps that are on. It never turns a lamp on or off, and a reading after the box reconnects is ignored, so it can't undo a scene by itself.",
+  "description": "The bedside box's dial (esphome/bedside.yaml, a potentiometer, 0-100 %, sent only when it moves) sets the brightness of the room's lamps that are on. Turned right down (under 3 %), it switches them off and remembers which they were (input_text.bedside_dial_lamps); turned up again from there, those come back on at the dial's brightness (the two TV lamps if it remembers none). A reading after the box reconnects is ignored, so it can't undo a scene by itself.",
   "mode": "restart",
   "triggers": [
     {
@@ -13,25 +13,90 @@
     {
       "condition": "template",
       "value_template": "{{ trigger.from_state is not none and trigger.from_state.state | is_number and trigger.to_state.state | is_number }}"
-    },
-    {
-      "condition": "template",
-      "value_template": "{{ lamps | count > 0 }}"
     }
   ],
   "variables": {
-    "lamps": "{{ ['light.wiz_rgbw_tunable_624d4e', 'light.desk_lamp', 'light.wiz_rgbw_tunable_4b472c', 'light.tv_strip', 'light.tv_backlight'] | select('is_state', 'on') | list }}"
+    "level": "{{ trigger.to_state.state | int }}",
+    "was": "{{ trigger.from_state.state | int }}",
+    "lamps": "{{ ['light.wiz_rgbw_tunable_624d4e', 'light.desk_lamp', 'light.wiz_rgbw_tunable_4b472c', 'light.tv_strip', 'light.tv_backlight'] | select('is_state', 'on') | list }}",
+    "remembered": "{{ (states('input_text.bedside_dial_lamps') or '').split(',') | select('in', ['light.wiz_rgbw_tunable_624d4e', 'light.desk_lamp', 'light.wiz_rgbw_tunable_4b472c', 'light.tv_strip', 'light.tv_backlight']) | list }}"
   },
   "actions": [
     {
-      "action": "light.turn_on",
-      "target": {
-        "entity_id": "{{ lamps }}"
-      },
-      "data": {
-        "brightness_pct": "{{ [trigger.to_state.state | int, 1] | max }}",
-        "transition": 0.4
-      }
+      "choose": [
+        {
+          "conditions": [
+            {
+              "condition": "template",
+              "value_template": "{{ level < 3 }}"
+            }
+          ],
+          "sequence": [
+            {
+              "condition": "template",
+              "value_template": "{{ lamps | count > 0 }}"
+            },
+            {
+              "action": "input_text.set_value",
+              "target": {
+                "entity_id": "input_text.bedside_dial_lamps"
+              },
+              "data": {
+                "value": "{{ lamps | join(',') }}"
+              }
+            },
+            {
+              "action": "light.turn_off",
+              "target": {
+                "entity_id": "{{ lamps }}"
+              },
+              "data": {
+                "transition": 0.6
+              }
+            }
+          ]
+        },
+        {
+          "conditions": [
+            {
+              "condition": "template",
+              "value_template": "{{ was < 3 and lamps | count == 0 }}"
+            }
+          ],
+          "sequence": [
+            {
+              "action": "light.turn_on",
+              "target": {
+                "entity_id": "{{ remembered if remembered | count else ['light.wiz_rgbw_tunable_624d4e', 'light.wiz_rgbw_tunable_4b472c'] }}"
+              },
+              "data": {
+                "brightness_pct": "{{ level }}",
+                "transition": 0.6
+              }
+            }
+          ]
+        },
+        {
+          "conditions": [
+            {
+              "condition": "template",
+              "value_template": "{{ lamps | count > 0 }}"
+            }
+          ],
+          "sequence": [
+            {
+              "action": "light.turn_on",
+              "target": {
+                "entity_id": "{{ lamps }}"
+              },
+              "data": {
+                "brightness_pct": "{{ level }}",
+                "transition": 0.4
+              }
+            }
+          ]
+        }
+      ]
     }
   ]
 }

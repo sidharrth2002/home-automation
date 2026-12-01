@@ -414,8 +414,8 @@ and libraries. On the Linux server Jellyfin uses the graphics for any video the 
 <br>
 
 A spare ESP8266 board with a potentiometer from a starter kit, running [ESPHome](https://esphome.io)
-(`esphome/bedside.yaml`). Turn the dial and the lamps that are on follow it; it never switches a lamp on or off, and
-a resting dial sends nothing. The board only reports, and Home Assistant decides what that does
+(`esphome/bedside.yaml`). Turn the dial and the lamps that are on follow it; turn it right down and they
+switch off, and turning it back up brings the same ones back. A resting dial sends nothing. The board only reports, and Home Assistant decides what that does
 (`automations/bedside_*.json`), so changing its job needs no new firmware. Its small LED glows faintly while a sleep
 timer runs. Its Wi-Fi password is entered from a phone on the board's own setup network, so it's in neither the repo
 nor `.env`; later updates go over Wi-Fi. Next: an infrared receiver, so the kit's little remote works from bed.
