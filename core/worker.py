@@ -200,11 +200,8 @@ def notify_phone(ctx: Context, key: str | None, message: str) -> int:
     if not jobs.should_send(sent, title, key, message):
         ctx.log(f"notification already sent: {message[:120]}")
         return 0
-    body = json.dumps({"title": title[:60], "message": message, "tag": f"job-{key or ctx.task['id']}"}).encode()
-    req = urllib.request.Request(f"{ha_http()}/api/events/home_notify", data=body, method="POST",
-                                 headers={"Authorization": f"Bearer {os.environ.get('TOKEN', '')}", "Content-Type": "application/json"})
     try:
-        urllib.request.urlopen(req, timeout=10).close()
+        fire("home_notify", {"title": title[:60], "message": message, "tag": f"job-{key or ctx.task['id']}"})
     except OSError as e:
         ctx.log(f"couldn't notify the phone: {e}")
         return 0
@@ -215,6 +212,53 @@ def notify_phone(ctx: Context, key: str | None, message: str) -> int:
         except client.CoreError as e:
             log.warning("couldn't record the notification: %s", e)
     return 1
+
+
+def fire(event: str, data: dict):
+    """A Home Assistant event (the automations turn them into notifications on the phone)."""
+    req = urllib.request.Request(f"{ha_http()}/api/events/{event}", data=json.dumps(data).encode(), method="POST",
+                                 headers={"Authorization": f"Bearer {os.environ.get('TOKEN', '')}", "Content-Type": "application/json"})
+    urllib.request.urlopen(req, timeout=10).close()
+
+
+LIVE_KINDS = {"run", "agent"}  # the jobs people start; the built-in ones (revalue, photos-look...) stay off the lock screen
+LIVE_AFTER_S = 20  # a quick job never shows: only one that's still running after this
+LIVE_EVERY_S = 60  # at most one update a minute (iOS throttles more than that anyway)
+
+
+class Live:
+    """A job someone started, as a Live Activity on the iPhone's lock screen while it runs (home_live, turned into
+    one by homeassistant/automations/live_activities.json), then one quiet "Done" or "Failed" notification in its place.
+    Scheduled runs never show."""
+
+    def __init__(self, task: dict, send=None, now=time.monotonic):
+        self.on = task["kind"] in LIVE_KINDS and not str(task.get("created_by") or "").startswith("schedule:")
+        self.tag, self.title = f"job-{task['id']}", task["title"][:60]
+        self.send, self.now = send or fire, now
+        self.started, self.at, self.last, self.shown = now(), 0.0, None, False
+
+    def update(self, progress: float | None, message: str | None):
+        if not self.on or self.now() - self.started < LIVE_AFTER_S:
+            return
+        body = {"tag": self.tag, "title": self.title, "message": (message or "Running")[:80],
+                "progress": None if progress is None else max(0, min(100, round(progress * 100)))}
+        if (body["message"], body["progress"]) == self.last or (self.shown and self.now() - self.at < LIVE_EVERY_S):
+            return
+        try:
+            self.send("home_live", body)
+            self.shown, self.at, self.last = True, self.now(), (body["message"], body["progress"])
+        except OSError as e:
+            log.debug("live activity for %s: %s", self.tag, e)
+
+    def end(self, outcome: str, error: str | None = None):
+        if not self.shown:
+            return
+        try:
+            self.send("home_live", {"tag": self.tag, "end": True})
+            self.send("home_notify", {"title": self.title, "tag": self.tag, "message": {
+                "done": "Done.", "cancelled": "Cancelled."}.get(outcome, f"Failed: {(error or '')[:140]}")})
+        except OSError as e:
+            log.debug("ending the live activity for %s: %s", self.tag, e)
 
 
 def _stop_container(proc: subprocess.Popen, ctx: Context, deadline: float):
@@ -290,11 +334,13 @@ DURATION = telemetry.meter().create_histogram("home.task.duration", unit="s", de
 
 def work_on(task: dict, worker: str):
     ctx = Context(task, worker)
+    live = Live(task)
     stop, started = threading.Event(), time.monotonic()
 
     def beats():
         while not stop.wait(BEAT_S):
             ctx.beat()
+            live.update(ctx._progress, ctx._message)
     threading.Thread(target=beats, daemon=True).start()
     result, error = None, None
     try:
@@ -314,6 +360,7 @@ def work_on(task: dict, worker: str):
             log.warning("couldn't report task %s finished (%s); retrying", task["id"], e)
             time.sleep(2 ** attempt)
     outcome = "cancelled" if ctx.cancelled.is_set() else "failed" if error else "done"
+    live.end(outcome, error)
     FINISHED.add(1, {"kind": task["kind"], "outcome": outcome})
     DURATION.record(time.monotonic() - started, {"kind": task["kind"], "outcome": outcome})
     log.info("task %s (%s) %s", task["id"], task["kind"], outcome)
