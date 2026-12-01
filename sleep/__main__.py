@@ -18,6 +18,7 @@ import asyncio
 import json
 import logging
 import os
+import subprocess
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -45,6 +46,7 @@ TICK_S = 15
 TV_BACKUP_MIN = 2  # the TV's own timer runs this much longer than ours
 PLAYLISTS_EVERY_S = 1800
 DEVICE_WAIT_S = 60
+TV_WAKE_S = 15  # seconds for the TV to report "on" before "on" is sent again
 
 
 def fade_volume(start: int, remaining_s: float) -> int:
@@ -61,9 +63,10 @@ def iso(t: float) -> str:
 class Sleeper:
     """The running timer (or none). The outside world comes in as callables, so tests can fake it."""
 
-    def __init__(self, ha_service, tv_state, adb_timer, report, now=time.time, sp=spotify):
+    def __init__(self, ha_service, tv_state, adb_timer, report, now=time.time, sp=spotify, open_spotify=None):
         self.ha_service, self.tv_state, self.adb_timer, self.report, self.now, self.sp = \
             ha_service, tv_state, adb_timer, report, now, sp
+        self.open_spotify = open_spotify or (lambda: asyncio.sleep(0))  # the Spotify app on the TV, over adb
         self.t: dict | None = None  # {ends, minutes, uri, name, image, device, volume, applied}
 
     # ── what the UIs see ──
@@ -107,8 +110,9 @@ class Sleeper:
         t = self.t = {"ends": self.now() + minutes * 60, "minutes": minutes, "uri": uri, "name": name, "image": image,
                       "device": None, "volume": None, "applied": None}
         self.publish()  # "starting" until the TV shows up in Spotify (up to a minute): the UIs say so
-        if (await self.tv_state()) != "on":
-            await self.ha_service("media_player", "turn_on", TV)
+        await self._wake_tv()
+        # Spotify only lists the TV while its app is up: open it, rather than hope it's already there
+        await self.open_spotify()
         device = await self._wait_for_tv()
         if self.t is not t:  # cancelled, or another start, while the TV was waking: that one is in charge now
             return log.info("sleep timer: a start was superseded while waiting for the TV")
@@ -118,7 +122,7 @@ class Sleeper:
             self.publish("The TV didn't show up in Spotify. Is the TV on, and Spotify signed in on it?")
             return
         t["device"], t["volume"] = device["id"], device.get("volume_percent") or 30
-        await asyncio.to_thread(self.sp.play, device["id"], uri)
+        await self._spotify(self.sp.play, uri)
         if self.t is not t:
             return
         await self.ha_service("script", "turn_on", "script.sleep_lights")
@@ -159,7 +163,7 @@ class Sleeper:
         applied = self.t.get("applied")
         if want != (applied if applied is not None else self.t["volume"]) and \
                 (applied is None or abs(want - applied) >= 2 or want == 0):
-            await asyncio.to_thread(self.sp.volume, self.t["device"], want)
+            await self._spotify(self.sp.volume, want)
             self.t["applied"] = want
             self.save()
 
@@ -167,9 +171,9 @@ class Sleeper:
         t = self.t
         log.info("sleep timer done: pausing and turning everything off")
         try:
-            await asyncio.to_thread(self.sp.pause, t["device"])
+            await self._spotify(self.sp.pause)
             await asyncio.sleep(1)
-            await asyncio.to_thread(self.sp.volume, t["device"], t["volume"])  # back to normal for next time
+            await self._spotify(self.sp.volume, t["volume"])  # back to normal for next time
         except OSError as e:
             log.warning("couldn't pause or reset Spotify: %s", e)
         await self.ha_service("media_player", "turn_off", TV)
@@ -181,6 +185,36 @@ class Sleeper:
         self.publish()
 
     # ── helpers ──
+    async def _wake_tv(self):
+        """On, and checked: the TV sometimes ignores the first "on" from standby, so one more after a pause."""
+        for attempt in range(2):
+            if (await self.tv_state()) == "on":
+                return
+            await self.ha_service("media_player", "turn_on", TV)
+            for _ in range(TV_WAKE_S):
+                await asyncio.sleep(1)
+                if (await self.tv_state()) == "on":
+                    return
+            log.warning("the TV didn't come on (try %d)", attempt + 1)
+
+    async def _spotify(self, fn, *args):
+        """A Spotify call on the TV's device. The TV drops out of Spotify's device list when it dozes or the app is in
+        the background, and can come back under a new id: on "Device not found", look it up again and retry once."""
+        try:
+            return await asyncio.to_thread(fn, self.t["device"], *args)
+        except spotify.SpotifyError as e:
+            if e.status != 404:
+                raise
+            device = await asyncio.to_thread(self.sp.tv_device)
+            if not device:
+                await self.open_spotify()  # it went to the background: bring it back
+                await asyncio.sleep(5)
+                device = await asyncio.to_thread(self.sp.tv_device)
+            if not device:
+                raise
+            self.t["device"] = device["id"]
+            return await asyncio.to_thread(fn, device["id"], *args)
+
     async def _wait_for_tv(self):
         deadline = self.now() + DEVICE_WAIT_S
         while True:
@@ -198,7 +232,7 @@ class Sleeper:
         t = self.t
         if t and t.get("device") and t.get("applied") is not None and t["applied"] != t["volume"]:
             try:
-                await asyncio.to_thread(self.sp.volume, t["device"], t["volume"])
+                await self._spotify(self.sp.volume, t["volume"])
             except OSError as e:
                 log.warning("couldn't put the volume back: %s", e)
         if t:
@@ -229,6 +263,21 @@ async def set_tv_timer(minutes: int):
         await asyncio.to_thread(go)
     except OSError as e:
         log.warning("couldn't set the TV's sleep timer: %s", e)
+
+
+async def open_spotify_on_tv():
+    """The Spotify app in front on the TV (over adb, as the TV's timer is set), so Spotify Connect lists the TV."""
+    from home_button.__main__ import serial, shell
+
+    def go():
+        s = serial()
+        if not s:
+            return log.warning("TV not reachable over adb: can't open Spotify on it")
+        shell(s, "monkey", "-p", "com.spotify.tv.android", "-c", "android.intent.category.LEANBACK_LAUNCHER", "1")
+    try:
+        await asyncio.to_thread(go)
+    except (OSError, subprocess.SubprocessError) as e:
+        log.warning("couldn't open Spotify on the TV: %s", e)
 
 
 async def refresh_playlists(cache: list):
@@ -275,7 +324,7 @@ async def main():
 
     def report(entity, state, attrs):  # from async code: off the event loop, never blocking it
         asyncio.get_running_loop().run_in_executor(None, report_now, entity, state, attrs)
-    sleeper = Sleeper(ha_service, tv_state, set_tv_timer, report)
+    sleeper = Sleeper(ha_service, tv_state, set_tv_timer, report, open_spotify=open_spotify_on_tv)
     sleeper.resume()
 
     async def background():

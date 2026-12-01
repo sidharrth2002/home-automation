@@ -150,6 +150,60 @@ def race():
     print("sleep timer race OK")
 
 
+
+def flaky_tv():
+    """The TV ignores the first "on", Spotify is opened on it, and its device drops out mid-fade under a new id."""
+    from unittest import mock
+    import sleep.spotify as real
+    with tempfile.TemporaryDirectory() as d:
+        sl.STATE = Path(d) / "sleep.json"
+        clock, ons, opened = [1000.0], [], []
+
+        class Sp(FakeSpotify):
+            dev = "tv1"
+            def tv_device(self):
+                return {"id": self.dev, "name": "TV", "type": "TV", "volume_percent": 40}
+            def volume(self, d, v):
+                if d != self.dev:
+                    raise real.SpotifyError(404, "Device not found")
+                self.calls.append(("volume", d, v))
+
+        sp = Sp()
+        state = {"tv": "off"}
+
+        async def ha_service(domain, service, entity):
+            if service == "turn_on" and entity == sl.TV:
+                ons.append(1)
+                if len(ons) == 2:  # the second "on" works
+                    state["tv"] = "on"
+
+        async def tv_state():
+            return state["tv"]
+
+        async def open_spotify():
+            opened.append(1)
+
+        async def adb_timer(m):
+            pass
+
+        s = sl.Sleeper(ha_service, tv_state, adb_timer, lambda *a: None, now=lambda: clock[0], sp=sp, open_spotify=open_spotify)
+        real_sleep = asyncio.sleep
+
+        async def go():
+            with mock.patch("asyncio.sleep", new=lambda *_: real_sleep(0)):
+                await s.start("spotify:playlist:1", "Night", 30, [])
+                assert len(ons) == 2 and state["tv"] == "on", "a second 'on' when the first was ignored"
+                assert opened, "Spotify opened on the TV"
+                sp.dev = "tv2"  # the TV came back in Spotify under a new id
+                clock[0] = s.t["ends"] - sl.FADE_S / 2
+                await s.tick()
+                assert s.t["device"] == "tv2" and sp.calls[-1][0] == "volume", "the fade follows the TV to its new id"
+
+        asyncio.run(go())
+    print("sleep timer flaky TV OK")
+
+
 if __name__ == "__main__":
     run()
     race()
+    flaky_tv()

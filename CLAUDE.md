@@ -491,6 +491,10 @@ find). Testing takes over the TV screen, so ask first.
   server stands in while it's away (that sensor stale, or the service not running): spotify_queue publishes
   now-playing from Spotify's player and handles the transport buttons; announce speaks with Piper on the TV. With
   the Mac back, both step aside within a minute, so the two never answer the same thing.
+- The sleep timer wakes the TV with a check (a second "on" after TV_WAKE_S if the first was ignored), opens the
+  Spotify app on it over adb (open_spotify_on_tv: Spotify only lists the TV while its app is up), and every call on
+  the TV's device goes through Sleeper._spotify, which re-finds the TV on a 404 (it drops out or changes id when
+  it dozes) and retries once.
 - The sleep timer's start waits up to a minute for the TV in Spotify and reports `starting` meanwhile (the Hub and
   TV app say "Starting on the TV…"); a cancel or newer start during that wait wins (it crashed on a None timer).
 
