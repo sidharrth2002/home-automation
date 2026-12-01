@@ -427,7 +427,8 @@ find). Testing takes over the TV screen, so ask first.
   agent tasks always get `--disallowedTools` AGENT_DENY (rclone, rm, writes under CloudStorage, reading rclone.conf).
   Never re-authorise rclone with wider scopes, and never point a task with a shell at the sync folder.
 - Photos: OneDrive sign-in is the rclone remote `onedrive` (read-only scopes; `rclone config reconnect onedrive:` if it
-  lapses), so no Azure app is needed and it runs on a Pi. Only metadata is listed (Graph delta once a day, at
+  lapses), so no Azure app is needed and it runs on a Pi. Each set starts with up to ON_THIS_DAY photos from today's date (+/- 1 day) in past
+  years (`near_date`), captioned "On this day · <year> · N years ago" (label). Only metadata is listed (Graph delta once a day, at
   REFRESH_HOUR 05:00, data/photos/last_refresh so a restart doesn't pull again: the user asked to go easy on the API; the
   index lives in core's `media` tables, /v1/media/onedrive, not a JSON file). Judging uses ~800px thumbnails: the
   worker's `photos-look` task, daily, 500 a run (an existing schedule keeps its every_s: PUT /v1/schedules), results saved every 25 as analyser `faces`. Showing uses the originals

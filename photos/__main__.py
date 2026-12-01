@@ -15,8 +15,9 @@ How it picks without downloading the library:
    (photos/faces.py). "With people" means two or more faces big enough to be the subject; ones with you in rank
    highest. This is a background task (`photos-look`, daily, run by the core's task worker), and results are kept
    in the core, so the whole library gets looked at once, over a few days.
-4. Pick about PHOTOS_PER_SET: people first, you highest, at most two from any one day, a share from this month in
-   past years.
+4. Pick about PHOTOS_PER_SET: people first, you highest, at most two from any one day; first up to ON_THIS_DAY from
+   today's date (a day either side) in past years, captioned "On this day · 2023 · 3 years ago"; then a share from
+   this month in past years.
 5. Show: download the original of just those (full resolution), re-encode as JPEG with no metadata (no location
    leaves the Mac; browsers can't show HEIC anyway), add a pre-blurred background, and serve them under random
    names. sensor.photo_frame lists them for the Hub. Each set avoids the photos in the one before.
