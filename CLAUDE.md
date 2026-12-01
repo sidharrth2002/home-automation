@@ -622,6 +622,8 @@ find). Testing takes over the TV screen, so ask first.
   of rest; ids in input_text.bedside_dial_lamps): all follow it, under 3 % off, above it on at its level; nothing on
   at the start = the set it last turned off, else the two TV lamps; 0.2 s settle, then one command to all; it ignores the first reading after a reconnect; binary_sensor.bedside_sleep_button
   (GPIO0 to GND, no button wired yet) runs script.sleep_mode; the module's blue LED glows while sensor.sleep_timer is on.
+- Health: a "Bedside box" tile in the Hub's and the TV's System health (Online · dial at N%, or Offline when
+  sensor.bedside_dial is unavailable: unplugged or off the Wi-Fi); shown only once the board exists.
 - Music sync, while on, sets brightness itself and overrides the dial.
 - Next: a VS1838B receiver for the kit's IR remote (the user's kit has the KY-022 carrier board but no sensor).
 
