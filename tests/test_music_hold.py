@@ -71,12 +71,19 @@ async def scenario():
 
     restored = []
 
+    class Now:  # what a lamp reports back after its restore: as saved (on, 100, 2700 K)
+        def get_state(self): return True
+        def get_brightness(self): return 100
+        def get_colortemp(self): return 2700
+
     async def fake_ask(ip, fn):
         restored.append(ip)
+        return [Now()]
     L._ask = fake_ask
     call("turn_on", "light.tv_lamp")
     await lights.restore()
-    assert restored == ["10.0.0.1"], "after the show, a light switched off by hand stays off"
+    assert set(restored) == {"10.0.0.1"}, "after the show, a light switched off by hand stays off"
+    assert len(restored) == 2, "the other one: put back, then read back once (it took, so no second try)"
 
     ctl.lights = None
     call("turn_off", "light.tv_lamp")  # no show running: nothing to do
