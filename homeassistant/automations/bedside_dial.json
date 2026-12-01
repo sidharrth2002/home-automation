@@ -1,7 +1,7 @@
 {
   "id": "bedside_dial",
   "alias": "Bedside: dial sets the lamps' brightness",
-  "description": "The bedside box's dial (esphome/bedside.yaml, a potentiometer, 0-100 %, sent only when it moves) sets the brightness of the room's lamps that are on. Turned right down (under 3 %), it switches them off and remembers which they were (input_text.bedside_dial_lamps); turned up again from there, those come back on at the dial's brightness (the two TV lamps if it remembers none). A reading after the box reconnects is ignored, so it can't undo a scene by itself.",
+  "description": "The bedside box's dial (esphome/bedside.yaml, a potentiometer, 0-100 %, sent only when it moves) sets the brightness of the room's lamps that are on. Turned right down (under 3 %), it switches them off and remembers which they were (input_text.bedside_dial_lamps); turned up again from there, those come back on at the dial's brightness (the two TV lamps if it remembers none). A reading after the box reconnects is ignored, so it can't undo a scene by itself. It waits 0.2 s for the dial to settle (a newer reading restarts it), then sends every lamp one command together: a reading every 150 ms each sent to every lamp queued up differently in each, so they drifted apart.",
   "mode": "restart",
   "triggers": [
     {
@@ -22,6 +22,11 @@
     "remembered": "{{ (states('input_text.bedside_dial_lamps') or '').split(',') | select('in', ['light.wiz_rgbw_tunable_624d4e', 'light.desk_lamp', 'light.wiz_rgbw_tunable_4b472c', 'light.tv_strip', 'light.tv_backlight']) | list }}"
   },
   "actions": [
+    {
+      "delay": {
+        "milliseconds": 200
+      }
+    },
     {
       "choose": [
         {
@@ -51,7 +56,7 @@
                 "entity_id": "{{ lamps }}"
               },
               "data": {
-                "transition": 0.6
+                "transition": 0.3
               }
             }
           ]
@@ -71,7 +76,7 @@
               },
               "data": {
                 "brightness_pct": "{{ level }}",
-                "transition": 0.6
+                "transition": 0.3
               }
             }
           ]
@@ -91,7 +96,7 @@
               },
               "data": {
                 "brightness_pct": "{{ level }}",
-                "transition": 0.4
+                "transition": 0.3
               }
             }
           ]
