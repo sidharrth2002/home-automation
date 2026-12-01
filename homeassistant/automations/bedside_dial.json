@@ -1,7 +1,7 @@
 {
   "id": "bedside_dial",
   "alias": "Bedside: dial sets the lamps' brightness",
-  "description": "The bedside box's dial (esphome/bedside.yaml, a potentiometer, 0-100 %, sent only when it moves) controls the lights that were on when it was first touched: a reading after it has rested SESSION_S (20 s) starts a turn and keeps those lights' ids in input_text.bedside_dial_lamps. During the turn they all follow the dial; under 3 % they switch off, and above it they're all on at the dial's level (so turning back up brings back exactly that set). Touched with nothing on: the set the dial itself last switched off, or else the two TV lamps. It waits 0.2 s for the dial to settle (a newer reading restarts the wait) and then sends every light one command together, so they move in step. A reading after the box reconnects is ignored, so it can't undo a scene by itself.",
+  "description": "The bedside box's dial (esphome/bedside.yaml, a potentiometer, 0-100 %, sent only when it moves) controls the lights that were on when it was first touched: a reading after it has rested SESSION_S (20 s) starts a turn and keeps those lights' ids in input_text.bedside_dial_lamps. During the turn they all follow the dial; under 3 % they switch off, and above it they're all on at the dial's level (so turning back up brings back exactly that set). Touched with nothing on: the set the dial itself last switched off, or else the two TV lamps. It waits 0.2 s for the dial to settle (a newer reading restarts the wait) and then sends every light one command together, so they move in step. A reading after the box reconnects is ignored, so it can't undo a scene by itself. The dial counts as a change by hand for the desk lamp: it starts timer.desk_lamp_manual, so the lamp's follow-the-sky automation leaves it alone for 2 h (it used to pull the lamp back to its night level as soon as the dial switched it on).",
   "mode": "restart",
   "triggers": [
     {
@@ -70,6 +70,22 @@
       "variables": {
         "set": "{% set k = (states('input_text.bedside_dial_lamps') or '').split(',') | select('in', ['light.wiz_rgbw_tunable_624d4e', 'light.desk_lamp', 'light.wiz_rgbw_tunable_4b472c', 'light.tv_strip', 'light.tv_backlight']) | list %}{{ k if k | count else ['light.wiz_rgbw_tunable_624d4e', 'light.wiz_rgbw_tunable_4b472c'] }}"
       }
+    },
+    {
+      "if": [
+        {
+          "condition": "template",
+          "value_template": "{{ 'light.desk_lamp' in set }}"
+        }
+      ],
+      "then": [
+        {
+          "action": "timer.start",
+          "target": {
+            "entity_id": "timer.desk_lamp_manual"
+          }
+        }
+      ]
     },
     {
       "choose": [
