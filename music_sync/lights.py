@@ -80,6 +80,17 @@ class _Sink(asyncio.DatagramProtocol):
         log.debug("udp error: %s", exc)
 
 
+def restored(want: dict, now: dict) -> bool:
+    """Is a lamp back as it was? On/off exactly; brightness within a few steps; colour temperature if it had one."""
+    if bool(want.get("on")) != bool(now.get("on")):
+        return False
+    if not want.get("on"):
+        return True
+    if want.get("brightness") is not None and abs((now.get("brightness") or 0) - want["brightness"]) > 8:
+        return False
+    return not want.get("colortemp") or abs((now.get("colortemp") or 0) - want["colortemp"]) <= 100
+
+
 class Lights:
     def __init__(self, extra_ips: list[str] | None = None):
         self.bulbs: dict[str, Bulb] = {}
@@ -273,8 +284,18 @@ class Lights:
                 put = lambda w: w.turn_on(PilotBuilder(rgb=tuple(st["rgb"]), brightness=st["brightness"]))
             else:
                 put = lambda w: w.turn_on(PilotBuilder(brightness=st["brightness"]))
-            try:
-                await _ask(bulb.ip, put)
-            except Exception as e:
-                log.warning("could not restore %s: %s", bulb.ip, e)
+            # put back, then read it back: a dropped command left a lamp on the show's last frame once (15 %, 2700 K
+            # instead of 25 %, 2200 K, 2026-11-29); one more try if it didn't take
+            for attempt in range(2):
+                try:
+                    await _ask(bulb.ip, put)
+                    await asyncio.sleep(0.4)
+                    now = (await _ask(bulb.ip, lambda w: w.updateState()))[0]
+                    if restored(st, {"on": bool(now.get_state()), "brightness": now.get_brightness(),
+                                     "colortemp": now.get_colortemp()}):
+                        break
+                    log.warning("%s didn't take its restore%s", bulb.ip, "; again" if attempt == 0 else "")
+                except Exception as e:
+                    log.warning("could not restore %s: %s", bulb.ip, e)
+                    break
         STATE_FILE.unlink(missing_ok=True)

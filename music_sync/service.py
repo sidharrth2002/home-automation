@@ -252,6 +252,11 @@ class Controller:
             if self.ha:
                 try:
                     await self.ha.service("input_boolean", "turn_off", SWITCH)
+                    # the show talked to the bulbs directly: have Home Assistant read them again, or the Hub can
+                    # keep showing the last frame instead of the restored lamps
+                    wiz = [e for e, k in self.light_keys.items() if k != BACKLIGHT]
+                    if wiz:
+                        await self.ha.service("homeassistant", "update_entity", wiz)
                 except Exception:
                     pass
 

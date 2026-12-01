@@ -84,6 +84,10 @@ async def scenario():
 
 def run():
     asyncio.run(scenario())
+    # after a show, a lamp is checked against what it was: the bug case (left on the show's last frame) is caught
+    assert L.restored({"on": True, "brightness": 64, "colortemp": 2200}, {"on": True, "brightness": 66, "colortemp": 2200})
+    assert not L.restored({"on": True, "brightness": 64, "colortemp": 2200}, {"on": True, "brightness": 38, "colortemp": 2700})
+    assert not L.restored({"on": False}, {"on": True, "brightness": 10}) and L.restored({"on": False}, {"on": False})
     print("music hold ok")
 
 
