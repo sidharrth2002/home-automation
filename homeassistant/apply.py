@@ -72,6 +72,14 @@ def apply_template(token, spec, existing_entries):
     print(f"template: {spec['name']} ({action})")
 
 
+def hub_link() -> str:
+    """Where a tapped phone notification goes (automations write __HUB__): the Hub at its full public address, inside
+    the web app's scope (manifest: /local/hub/), so iOS opens the Hub saved to the home screen rather than a page in the
+    Home Assistant app. The address comes from .env (PUBLIC_URL), never the repo; without it, a path the app opens."""
+    base = os.environ.get("PUBLIC_URL", "").rstrip("/")
+    return f"{base}/local/hub/index.html?app"
+
+
 def apply_widget_actions(token):
     """The iPhone widget's tap targets: one webhook automation whose ids are secrets, so it's built from a local key
     rather than stored in the repo."""
@@ -183,7 +191,7 @@ async def main():
 
     for kind in ("script", "automation"):
         for f in sorted((ROOT / f"{kind}s").glob("*.json")):
-            rest(token, f"/api/config/{kind}/config/{f.stem}", json.loads(f.read_text()))
+            rest(token, f"/api/config/{kind}/config/{f.stem}", json.loads(f.read_text().replace("__HUB__", hub_link())))
             print(f"{kind}: {f.stem}")
 
     apply_widget_actions(token)
