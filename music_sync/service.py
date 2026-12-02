@@ -105,7 +105,8 @@ class Controller:
             if eid in states:
                 self.apply(eid, states[eid]["state"], states[eid]["attributes"])
         self.publish_status()
-        self.publish_now_playing(self.now_playing)
+        if capture.HAS_SYSTEM_AUDIO:
+            self.publish_now_playing(self.now_playing)
 
     @property
     def tv_on(self):
@@ -338,7 +339,10 @@ class Controller:
 
     async def run(self, token):
         self.token = token
-        self._background(self.now_playing.run(self.publish_now_playing))
+        # what the Mac's Spotify app is playing (osascript): only on the Mac. On the server, spotify_queue reports
+        # now-playing from Spotify's API, and two writers would fight over the sensor
+        if capture.HAS_SYSTEM_AUDIO:
+            self._background(self.now_playing.run(self.publish_now_playing))
         backoff = 1
         while True:
             try:
