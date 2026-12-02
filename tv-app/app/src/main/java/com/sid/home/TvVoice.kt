@@ -20,7 +20,7 @@ import kotlinx.coroutines.launch
 object TvVoice {
     private const val SAY = "sensor.tv_say"
     private const val FRESH_S = 90 // older than this (the TV slept through it, or it's from before a restart): not said
-    private const val HUB_FIRST_MS = 1_200L // the Hub comes up, then the voice
+    private const val HUB_FIRST_MS = 500L // the Hub comes up, then the voice
 
     data class Line(val id: String, val path: String, val at: Double, val openHub: Boolean)
 
