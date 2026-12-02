@@ -277,8 +277,9 @@ Nothing is recorded; audio only lives in memory.
 **TV mode** is warm white between 2200 and 2700K at 15% after dark. In daylight it rises to as much as 40%, following
 the sun's height and the cloud cover, so the glow still shows in a bright room; changes fade in over about a minute. Loud scenes can push it up by at most 8 points over about 3
 seconds, and it settles back over about 8. It listens to the room, so it works with every app (Netflix too), and it
-never times out on quiet scenes. On the server, "the room" is the TV's own far-field microphone: the TV app streams
-it to music sync while it's on, in 20 ms pieces, never more than a fifth of a second queued (after a Wi-Fi stall it
+never times out on quiet scenes. On the server it hears the TV itself: its own sound, exactly, for apps that allow it
+(Spotify, YouTube), or its far-field microphone for those that don't (Netflix). The TV app streams it to music sync
+while it's on, in 20 ms pieces, never more than a fifth of a second queued (after a Wi-Fi stall it
 drops what's late and comes back live), reconnecting by itself. The *TV bias lighting* automation starts it when the TV turns on (unless music sync is already
 running) and stops it when the TV turns off, and only on a real off-to-on change, otherwise every Home Assistant
 restart would trigger it.

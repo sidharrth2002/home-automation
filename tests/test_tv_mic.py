@@ -1,6 +1,6 @@
-"""Music sync hearing the room through the TV's own microphone: the TV app streams raw PCM to the server, which cuts
-it into hops, feeds silence when the TV stops sending, rides a gain strong enough for that quiet mic, and takes a
-new connection over from an old one.
+"""Music sync hearing the TV: the TV app streams framed PCM to the server, its own sound ("p", playback capture) or
+its microphone ("m"). The server cuts it into hops, lifts only the quiet microphone, passes the TV's own sound
+through as it is, feeds silence when the TV stops sending, and takes a new connection over from an old one.
 
 Run: .venv/bin/python -m tests.test_tv_mic
 """
@@ -12,6 +12,7 @@ import numpy as np
 from music_sync import capture
 
 HOP = 512
+CHUNK = capture.SAMPLE_RATE // 50  # the TV sends 20 ms frames
 
 
 def free_port():
@@ -20,42 +21,60 @@ def free_port():
         return s.getsockname()[1]
 
 
+def frames(src: str, samples: np.ndarray) -> bytes:
+    out = b""
+    for i in range(0, len(samples), CHUNK):
+        part = samples[i:i + CHUNK].astype("<i2")
+        out += src.encode() + len(part).to_bytes(2, "little") + part.tobytes()
+    return out
+
+
+def tone(amplitude: float, seconds: float = 1.0) -> np.ndarray:
+    t = np.arange(int(capture.SAMPLE_RATE * seconds)) / capture.SAMPLE_RATE
+    return np.sin(2 * np.pi * 440 * t) * amplitude * 32768
+
+
+async def take(hops, n):
+    return [await asyncio.wait_for(hops.__anext__(), capture.TV_GAP_S + 1) for _ in range(n)]
+
+
+def rms(h):
+    return float(np.sqrt(np.mean(h ** 2)))
+
+
 async def scenario():
     capture.TV_PORT = free_port()
     feed = capture.TVFeed()
-    capture.TV_FEED = feed
-    hops = capture.tv_hops(HOP)
-
+    hops = feed.hops(HOP)
     first = asyncio.ensure_future(hops.__anext__())
     await asyncio.sleep(0.1)  # the server is up once the first hop is asked for
     _, w = await asyncio.open_connection("127.0.0.1", capture.TV_PORT)
-    # a 440 Hz tone at about -64 dBFS, as the TV's mic hears its own speakers
-    t = np.arange(capture.SAMPLE_RATE) / capture.SAMPLE_RATE
-    tone = (np.sin(2 * np.pi * 440 * t) * 0.0009 * 32768).astype("<i2")
-    w.write(tone.tobytes()[:-1])  # an odd byte count: the half sample waits for the next read
-    await w.drain()
 
-    got = [await first]
-    for _ in range(40):
-        got.append(await hops.__anext__())
+    # the microphone, hearing the TV at about -64 dBFS: lifted to the analyser's level
+    data = frames("m", tone(0.0009))
+    w.write(data[:1000]); await w.drain(); await asyncio.sleep(0.05)  # a frame split across reads
+    w.write(data[1000:]); await w.drain()
+    got = [await first] + await take(hops, 40)
     assert all(len(h) == HOP for h in got)
-    rms = [float(np.sqrt(np.mean(h ** 2))) for h in got]
-    assert all(abs(r - capture.MIC_TARGET_RMS) < 0.01 for r in rms), f"lifted to the analyser's level: {rms[:3]}"
-    assert 0.0009 * 0.707 * capture.MIC_MAX_GAIN < capture.MIC_TARGET_RMS * 0.6, "a laptop mic's cap couldn't have got there"
+    assert all(abs(rms(h) - capture.MIC_TARGET_RMS) < 0.01 for h in got), [round(rms(h), 4) for h in got[:3]]
+    assert feed.source == "m"
+
+    # the TV's own sound: clean and loud already, so passed through untouched
+    await take(hops, int(capture.SAMPLE_RATE / HOP) - 40)  # what's left of the mic second
+    w.write(frames("p", tone(0.12))); await w.drain()
+    loud = await take(hops, 20)
+    assert all(abs(rms(h) - 0.12 * 0.707) < 0.01 for h in loud), [round(rms(h), 4) for h in loud[:3]]
+    assert feed.source == "p"
 
     w.close()
-    for _ in range(int(capture.SAMPLE_RATE / HOP) + 5):  # drain what was sent, then the silence
-        h = await asyncio.wait_for(hops.__anext__(), capture.TV_GAP_S + 1)
-    assert not h.any(), "the TV stopped sending: silence, so the show settles"
+    for h in await take(hops, int(capture.SAMPLE_RATE / HOP) + 5):  # drain, then the silence
+        pass
+    assert not h.any() and feed.source is None, "the TV stopped sending: silence, so the show settles"
 
     _, w2 = await asyncio.open_connection("127.0.0.1", capture.TV_PORT)  # it reconnects after a Wi-Fi blip
-    w2.write((np.ones(HOP * 4) * 3000).astype("<i2").tobytes())
-    await w2.drain()
-    for _ in range(10):
-        h = await hops.__anext__()
-        if h.any():
-            break
-    assert h.any(), "a new connection is heard"
+    w2.write(frames("p", tone(0.1, 0.2))); await w2.drain()
+    heard = await take(hops, 10)
+    assert any(h.any() for h in heard), "a new connection is heard"
     w2.close()
     await hops.aclose()
     feed.server.close()
@@ -63,7 +82,6 @@ async def scenario():
 
 def run():
     asyncio.run(scenario())
-    assert capture.room_hops.__doc__ and "MUSIC_SYNC_MIC" in capture.room_hops.__doc__
     print("tv mic ok")
 
 

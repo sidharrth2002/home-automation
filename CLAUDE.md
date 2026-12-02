@@ -78,11 +78,14 @@ common/               shared by every service: env.py (.env, Home Assistant's ad
 logs/                 every service's output, <name>.log, and the supervisor's home.log (git-ignored)
 stack/                supervisor run by ./home: starts, restarts and stops the Mac-side services; publishes sensor.system_health
 music_sync/           audio capture -> beat/tempo analysis -> light show; Spotify now-playing and album palettes.
-                      On the server (MUSIC_SYNC_MIC=tv, no system audio): the room is the TV's far-field mic, streamed
-                      by tv-app TvMic.kt (PCM s16le 44.1 kHz mono, TCP :8797, while input_boolean.music_sync is on) into
-                      capture.TVFeed (≤64 blocks, drops oldest; silence after 0.5 s; AGC up to 160×). It steps aside while
-                      the Mac's music_sync runs. tests.test_tv_mic. The TV mic hears its speakers at ~-64 dBFS, silence
-                      -89; the output-mix Visualizer is cleaner (-9) but silent for Netflix (DRM), so the mic it is
+                      On the server (MUSIC_SYNC_MIC=tv, no system audio) it hears the TV, streamed by tv-app TvMic.kt while
+                      input_boolean.music_sync is on: TCP :8797, 20 ms frames [source byte, u16le count, s16le 44.1 kHz
+                      mono]. "p" = the TV's own sound (AudioPlaybackCapture via a MediaProjection grant: appops
+                      PROJECT_MEDIA allow, set by tv-app/deploy, so no prompt; asked for only while the Hub, launcher or a
+                      music app is in front, since the invisible CaptureGrant activity pauses a film; ~-18 dBFS; Spotify
+                      allows it, Netflix is silent), passed through as is; "m" = the far-field mic (~-64 dBFS, silence -89),
+                      gain-ridden up to 160×. "p" wins while it had sound in the last 1.5 s. capture.TVFeed: ≤64 frames
+                      (drops oldest), silence after 0.5 s. Steps aside while the Mac's music_sync runs. tests.test_tv_mic.
 announce/             speaks `home_say` events: on the Mac with `say` (or cast to the TV); on the server with Piper on
                       the TV, only while the Mac's announce isn't running, and never over something playing (IDLE_APPS).
                       The server's way never casts: /api/tts_get_url → sensor.tv_say {path, at, open_hub}; the TV app's

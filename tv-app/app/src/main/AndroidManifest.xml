@@ -6,6 +6,10 @@
          Android files that under RECORD_AUDIO; tv-app/deploy grants it over adb. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- Music sync hears the TV's own sound (Android's playback capture), which needs a screen-capture grant held by a
+         foreground service (TvMic.kt); tv-app/deploy pre-approves it (appops PROJECT_MEDIA), so there's no prompt. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <!-- The apps the home screen opens (Android 11+ only shows an app the packages it declares). -->
     <queries>
         <package android:name="com.netflix.ninja" />
@@ -74,5 +78,12 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </service>
+        <!-- music sync's capture grant: an invisible moment in its own task (back to whatever was up), and the service
+             holding it, in the Home button service's process where TvMic runs -->
+        <activity android:name=".CaptureGrant" android:exported="false" android:process=":home_button"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" android:taskAffinity="" android:excludeFromRecents="true"
+            android:noHistory="true" />
+        <service android:name=".CaptureService" android:exported="false" android:process=":home_button"
+            android:foregroundServiceType="mediaProjection" />
     </application>
 </manifest>
