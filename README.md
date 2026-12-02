@@ -101,7 +101,7 @@ card shows its log, live while it runs, on the phone or the desktop.
 
 <table>
   <tr>
-    <td width="50%" valign="top"><img src="docs/icons/music.svg" width="40"><br><b>Music sync</b><br><sub>Real beat tracking, a beat grid predicted ahead, so the lights land on the kick instead of lagging it. Listens to the Mac, or through the mic when the music comes out of the TV.</sub></td>
+    <td width="50%" valign="top"><img src="docs/icons/music.svg" width="40"><br><b>Music sync</b><br><sub>Real beat tracking, a beat grid predicted ahead, so the lights land on the kick instead of lagging it. Listens to the Mac, or to the room through the TV's own microphone when the music comes out of the TV.</sub></td>
     <td width="50%" valign="top"><img src="docs/icons/tv.svg" width="40"><br><b>TV mode</b><br><sub>Bias lighting for watching things: warm white, very dim, nothing flashes. Brighter in a bright room, following the sun and the clouds.</sub></td>
   </tr>
   <tr>
@@ -141,6 +141,7 @@ flowchart LR
     subgraph inputs["In"]
         direction TB
         music["Music on the Mac<br/>(system audio, mic, Spotify)"]
+        tvmic["The TV's own microphone<br/>(streamed by the TV app)"]
         feeds["OneDrive, HL, Trading 212,<br/>FT (all read-only)"]
         calendar["iCloud + Google<br/>calendars"]
         claude["Claude<br/>(chat, Code, Desktop)"]
@@ -153,6 +154,7 @@ flowchart LR
         core[("core<br/>state database + API")]
         worker["Task worker<br/>(background jobs)"]
         extras["Whisper + Piper (voice)<br/>Jellyfin + qBittorrent<br/>Grafana (Docker)"]
+        ssync["music sync<br/>(from the TV's mic)"]
         services -->|"state"| core
         worker <-->|"tasks"| core
         core -->|"sensors"| ha
@@ -169,6 +171,8 @@ flowchart LR
         screens["Hub · TV app · iPhone<br/>(widget, alerts)"]
     end
     music --> sync
+    tvmic -->|"home Wi-Fi, while it's on"| ssync
+    ssync -->|"light shows"| lights
     feeds --> services
     calendar --> ha
     claude -->|"home-state"| core
@@ -187,8 +191,9 @@ flowchart LR
 Everything always-on runs on a small mini PC (a Ryzen box on Debian) under systemd, so it comes back by itself after
 a reboot or a power cut: Home Assistant and the other containers, the central state service with its task worker,
 and the services for photos, investments, the sleep timer, Spotify's queue, the phone widget and the TV. The cabinet
-strip hangs off its Bluetooth. Only what needs a Mac stays there: music sync listens to the Mac's own audio, and the
-announcements use its voices. Both talk to the server over the home Wi-Fi, and the house carries on when the Mac
+strip hangs off its Bluetooth. Music sync runs on the server too, listening to the room through the TV's own
+far-field microphone (the TV app streams it over the home Wi-Fi while music sync is on). The Mac adds its own copy
+for the Mac's sound, and the server's steps aside whenever that one runs. Both talk to the server over the home Wi-Fi, and the house carries on when the Mac
 sleeps. From outside, the Hub is at a subdomain of my own domain through a Cloudflare Tunnel, behind Home
 Assistant's login, with no ports opened on the router; qBittorrent and Jellyfin stay on the home network.
 
@@ -271,8 +276,10 @@ Nothing is recorded; audio only lives in memory.
 
 **TV mode** is warm white between 2200 and 2700K at 15% after dark. In daylight it rises to as much as 40%, following
 the sun's height and the cloud cover, so the glow still shows in a bright room; changes fade in over about a minute. Loud scenes can push it up by at most 8 points over about 3
-seconds, and it settles back over about 8. It listens to the room, so it works with every app, and it never times out
-on quiet scenes. The *TV bias lighting* automation starts it when the TV turns on (unless music sync is already
+seconds, and it settles back over about 8. It listens to the room, so it works with every app (Netflix too), and it
+never times out on quiet scenes. On the server, "the room" is the TV's own far-field microphone: the TV app streams
+it to music sync while it's on, in 20 ms pieces, never more than a fifth of a second queued (after a Wi-Fi stall it
+drops what's late and comes back live), reconnecting by itself. The *TV bias lighting* automation starts it when the TV turns on (unless music sync is already
 running) and stops it when the TV turns off, and only on a real off-to-on change, otherwise every Home Assistant
 restart would trigger it.
 

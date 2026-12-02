@@ -17,6 +17,7 @@ from pathlib import Path
 
 import telemetry
 from common.env import load_env
+from common.mac import mac_running
 from common.ha import HA
 from core import client as core
 
@@ -190,6 +191,12 @@ class Controller:
                 self.lights.hold(key, False)
 
     async def run_session(self):
+        if not capture.HAS_SYSTEM_AUDIO and self.ha:  # the server: the Mac's music sync, when it runs, has the show
+            try:
+                if mac_running({s["entity_id"]: s for s in await self.ha.call(type="get_states")}, "music_sync"):
+                    return log.info("the Mac's music sync is running: leaving the show to it")
+            except (RuntimeError, asyncio.TimeoutError, websockets.WebSocketException):
+                pass
         lights = Lights()
         try:
             await lights.start()
@@ -201,20 +208,22 @@ class Controller:
             done = False
             # TV mode listens to the room (whatever the TV plays, from any app). Other modes tap the Mac, but
             # fall back to the room when the Mac is silent and the TV is on (e.g. Spotify on the TV).
-            use_mic = self.mode == "tv"
+            # The server has no sound of its own: always the room (the TV's mic).
+            use_mic = self.mode == "tv" or not capture.HAS_SYSTEM_AUDIO
             while not done:
-                source = capture.mic_hops(HOP, hold=lambda: self.tv_paused) if use_mic else capture.hops(HOP)
-                log.info("listening to %s", "the microphone" if use_mic else "system audio")
+                source = capture.room_hops(HOP, hold=lambda: self.tv_paused) if use_mic else capture.hops(HOP)
+                log.info("listening to %s", "the room" if use_mic else "system audio")
                 last_sound = time.monotonic()
-                watcher = asyncio.create_task(self._watch_mac()) if use_mic and self.mode != "tv" else None
+                watcher = (asyncio.create_task(self._watch_mac())
+                           if use_mic and self.mode != "tv" and capture.HAS_SYSTEM_AUDIO else None)
                 try:
                     async for samples in source:
                         now = time.monotonic()
                         mac_live = watcher is not None and now - self.mac_heard_at < 0.5
-                        if use_mic and (not self.want_mic() or mac_live):
+                        if use_mic and capture.HAS_SYSTEM_AUDIO and (not self.want_mic() or mac_live):
                             use_mic = False  # TV off, or the Mac started making sound
                             break
-                        if not use_mic and self.mode == "tv":
+                        if not use_mic and self.mode == "tv":  # (only ever on the Mac)
                             use_mic = True
                             break
                         if use_mic and self.tv_paused:

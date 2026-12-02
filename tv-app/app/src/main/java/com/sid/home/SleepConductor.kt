@@ -47,6 +47,7 @@ object SleepConductor {
         if (android.os.Build.VERSION.SDK_INT >= 33) c.registerReceiver(woke, screenOn, Context.RECEIVER_EXPORTED)
         else c.registerReceiver(woke, screenOn)
         TvVoice.watch(c, home, scope) // the house's voice (Welcome home), played here inside the Hub
+        TvMic.watch(home, scope) // music sync's ears: the TV's microphone, streamed to the server while it's on
         scope.launch {
             var last: Phase? = null // the first state seen is where things already are: nothing to do for it
             home.entities.map { it[TIMER] }.map { phase(it?.state, it?.bool("starting")) }.distinctUntilChanged()
