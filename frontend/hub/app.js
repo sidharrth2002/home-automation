@@ -171,14 +171,16 @@ function toast(msg) {
 const busy = new Set();
 const lastSig = {};
 const sections = [];
-function section(sel, deps, render) {
-  sections.push({ sel, deps, render });
+// `sig`, when given, is what the section actually shows: it redraws only when that changes, not on every change of
+// its entities' attributes (during music sync the lamps change many times a second)
+function section(sel, deps, render, sig = null) {
+  sections.push({ sel, deps, render, sig });
 }
 function renderAll(force = false) {
   const keep = TV_MODE ? focusKey(document.activeElement) : null; // live updates replace buttons; keep the focus
-  for (const { sel, deps, render } of sections) {
+  for (const { sel, deps, render, sig: shows } of sections) {
     if (busy.has(sel)) continue;
-    const sig = JSON.stringify(deps().map((id) => (S[id] ? [S[id].state, S[id].attributes] : null)));
+    const sig = JSON.stringify(shows ? shows() : deps().map((id) => (S[id] ? [S[id].state, S[id].attributes] : null)));
     if (!force && sig === lastSig[sel]) continue;
     lastSig[sel] = sig;
     const typing = document.activeElement?.matches?.("input[type=search]") && $(sel).contains(document.activeElement)
@@ -289,7 +291,7 @@ section("#scenes", () => [SYNC, MODE, SLEEP, ...LIGHTS.map((l) => l.id)], () => 
     <button class="scene ${cls}" data-act="script" data-id="script.${id}" aria-pressed="${active}" style="--g:${g};--glow:${glow}">
       ${icon}<div><b>${name}</b><small>${sub}</small></div>
     </button>`).join("");
-});
+}, () => [st(SYNC), st(MODE), st(SLEEP), LIGHTS.every((l) => !is(l.id, "on"))]);
 
 // music sync + now playing
 let tuneOpen = false;
@@ -1479,9 +1481,11 @@ document.addEventListener("pointerup", stopHold);
 document.addEventListener("pointercancel", stopHold);
 window.addEventListener("blur", stopHold);
 document.addEventListener("contextmenu", (ev) => { if (ev.target.closest?.(".remote")) ev.preventDefault(); }); // no long-press menu
+// a card being touched isn't redrawn under the finger (a live update between touch and lift could put the tap on a
+// freshly drawn neighbour: Party pressed, Chill ran); it catches up once the finger's off
 document.addEventListener("pointerdown", (ev) => {
-  const card = ev.target.closest(".slider")?.closest("section");
-  if (card) busy.add(`#${card.id}`);
+  const card = ev.target.closest(".slider, [data-act]")?.closest("section");
+  if (card?.id) busy.add(`#${card.id}`);
 });
 document.addEventListener("pointerup", () => {
   if (!busy.size) return;
