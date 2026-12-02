@@ -228,13 +228,12 @@ async def speak_with_piper(ha: HA, data: dict, lock: asyncio.Lock):
             while (st.get(TV_REMOTE) or {}).get("state") != "on":
                 if time.monotonic() > deadline:
                     return log.warning("the TV didn't come on; not saying it")
-                await asyncio.sleep(1)
+                await asyncio.sleep(0.5)
                 st = await states(ha)
-            await asyncio.sleep(TV_SETTLE_S)
-            st = await states(ha)
         elif not tv_idle(st):
             return log.info("not speaking: the TV is off or playing something, and there's no Mac to say it on")
         path = await asyncio.to_thread(voice_file, text)
+        # no settling wait: the TV app plays it as soon as it has it (it was 4 s here, a leftover from casting)
         await asyncio.to_thread(say_on_tv, path, text, tv_idle(st))
         log.info("speaking %d characters on the TV, in the Hub (Piper)", len(text))
 

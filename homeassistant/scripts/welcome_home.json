@@ -1,7 +1,7 @@
 {
   "alias": "Welcome home",
   "icon": "mdi:home-heart",
-  "description": "The arrival sequence: the TV lamps power up in arc-reactor blue, the desk lamp comes on at its adaptive level, the lamps settle to warm white, the TV wakes (pressed again if it ignored the first) and says hello inside the Hub: the TV app plays the voice itself and brings the Hub up (announce, sensor.tv_say), so no Cast screen. If the TV was already on, it's said only if the TV is idle (the Hub, its home screen), never over a film. WiZ bulbs can't do transitions, so the power-up is a quick ramp of steps.",
+  "description": "The arrival sequence: the TV lamps power up in arc-reactor blue, the desk lamp comes on at its adaptive level, the lamps settle to warm white, the TV is woken at the very start so it boots during the lamps' ramp (pressed again at the end if it ignored the first) and says hello inside the Hub: the TV app plays the voice itself and brings the Hub up (announce, sensor.tv_say), so no Cast screen. If the TV was already on, it's said only if the TV is idle (the Hub, its home screen), never over a film. WiZ bulbs can't do transitions, so the power-up is a quick ramp of steps.",
   "mode": "single",
   "fields": {
     "text": {
@@ -29,6 +29,29 @@
         "greeting": "{{ text if text is defined and text else 'Welcome home, Sid.' }}",
         "tv_was_off": "{{ is_state('media_player.smart_tv_pro', 'off') }}"
       }
+    },
+    {
+      "if": [
+        {
+          "condition": "template",
+          "value_template": "{{ tv_was_off }}"
+        }
+      ],
+      "then": [
+        {
+          "action": "media_player.turn_on",
+          "target": {
+            "entity_id": "media_player.smart_tv_pro"
+          }
+        },
+        {
+          "event": "home_say",
+          "event_data": {
+            "text": "{{ greeting }}",
+            "target": "tv"
+          }
+        }
+      ]
     },
     {
       "action": "light.turn_on",
@@ -153,12 +176,6 @@
       ],
       "then": [
         {
-          "action": "media_player.turn_on",
-          "target": {
-            "entity_id": "media_player.smart_tv_pro"
-          }
-        },
-        {
           "wait_template": "{{ is_state('media_player.smart_tv_pro', 'on') }}",
           "timeout": 15,
           "continue_on_timeout": true
@@ -178,13 +195,6 @@
               }
             }
           ]
-        },
-        {
-          "event": "home_say",
-          "event_data": {
-            "text": "{{ greeting }}",
-            "target": "tv"
-          }
         }
       ]
     }
