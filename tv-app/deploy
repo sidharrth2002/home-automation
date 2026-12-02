@@ -32,8 +32,10 @@ echo "built $APK (Home Assistant at $HA)"
 source ./adb.sh  # finds the TV and sets $ADB and $SERIAL
 had_home=$("$ADB" -s "$SERIAL" shell settings get secure enabled_accessibility_services | grep -c HomeButtonService || true)
 "$ADB" -s "$SERIAL" install -r "$APK"
-# the Music page's Visualizer reads the TV's own output (never the mic), which Android files under RECORD_AUDIO
+# RECORD_AUDIO: the Music page's Visualizer (the TV's own output), and music sync's ears (the TV's mic, TvMic.kt)
 "$ADB" -s "$SERIAL" shell pm grant com.sid.home android.permission.RECORD_AUDIO || true
+# music sync hears the TV's own sound through a screen-capture grant (TvMic.kt): pre-approved, so no prompt
+"$ADB" -s "$SERIAL" shell appops set com.sid.home PROJECT_MEDIA allow || true
 # compile it ahead of time now: an adb install leaves it at "verify" (interpreted, JIT-compiled again in every fresh
 # process, and this TV kills it often for memory) until the TV's idle-time dexopt gets round to it, maybe days later
 "$ADB" -s "$SERIAL" shell cmd package compile -m speed -f com.sid.home >/dev/null || true

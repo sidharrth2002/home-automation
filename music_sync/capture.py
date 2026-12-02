@@ -14,8 +14,8 @@ MIC_TARGET_RMS = 0.05
 MIC_MAX_GAIN = 40.0
 MIC_AGC_TAU_S = 6.0
 MIC_NOISE_RMS = 0.0004
-# The TV's own far-field mic (tv-app TvMic.kt streams it here): it hears the TV's speakers at about -64 dBFS and
-# silence at -89, so it needs more gain than a laptop mic and a lower floor.
+# The TV (tv-app TvMic.kt streams it here): its own sound when Android lets it be captured (about -18 dBFS), else its
+# far-field mic, which hears its speakers at about -64 dBFS and silence at -89: more gain than a laptop mic, a lower floor.
 TV_PORT = int(os.environ.get("MUSIC_SYNC_TV_PORT", "8797"))
 TV_MAX_GAIN = 160.0
 TV_NOISE_RMS = 0.00008
@@ -89,51 +89,68 @@ async def agc(blocks, hop, hold, max_gain, noise_rms):
 
 
 class TVFeed:
-    """The TV's microphone, streamed by the TV app while music sync is on: raw 16-bit mono PCM at SAMPLE_RATE over a
-    plain TCP connection on the home network (TV_PORT). Audio only lives in memory here; nothing is recorded. A new
-    connection replaces the old one (the TV app reconnects after a Wi-Fi blip)."""
+    """What the TV hears, streamed by the TV app while music sync is on (tv-app TvMic.kt), over a plain TCP
+    connection on the home network (TV_PORT). Frames: a source byte, a little-endian 16-bit sample count, then that
+    many 16-bit mono samples at SAMPLE_RATE. Source "p" is the TV's own sound (Android playback capture: Spotify,
+    YouTube; clean, used as it is), "m" its far-field microphone (every app, Netflix too; quiet, so it gets the gain
+    ride). Audio only lives in memory here; nothing is recorded. A new connection replaces the old one."""
+
+    HEAD = 3
 
     def __init__(self):
         self.queue: asyncio.Queue = asyncio.Queue(maxsize=64)
         self.server = None
         self.writer = None
+        self.source = None  # what it's hearing now: "p", "m", or None (nothing arriving)
 
     async def start(self):
         if self.server is None:
             self.server = await asyncio.start_server(self._client, "0.0.0.0", TV_PORT)
-            log.info("listening for the TV's microphone on port %d", TV_PORT)
+            log.info("listening for the TV on port %d", TV_PORT)
 
     async def _client(self, reader, writer):
         if self.writer:
             self.writer.close()
         self.writer = writer
-        log.info("the TV's microphone connected")
-        leftover = b""
+        log.info("the TV connected")
         try:
-            while data := await reader.read(8192):
-                data = leftover + data
-                cut = len(data) - len(data) % 2
-                leftover = data[cut:]
+            while True:
+                head = await reader.readexactly(self.HEAD)
+                src, n = chr(head[0]), int.from_bytes(head[1:], "little")
+                pcm = await reader.readexactly(n * 2)
                 if self.queue.full():  # never let a stall build latency: drop the oldest
                     self.queue.get_nowait()
-                self.queue.put_nowait(np.frombuffer(data[:cut], "<i2").astype(np.float32) / 32768)
-        except (ConnectionError, OSError):
+                self.queue.put_nowait((src, np.frombuffer(pcm, "<i2").astype(np.float32) / 32768))
+        except (asyncio.IncompleteReadError, ConnectionError, OSError):
             pass
         finally:
             if self.writer is writer:
                 self.writer = None
             writer.close()
-            log.info("the TV's microphone disconnected")
+            log.info("the TV disconnected")
 
-    async def hops(self, hop):
-        """Exactly `hop` samples at a time; silence while the TV isn't sending."""
+    async def hops(self, hop, hold=lambda: False):
+        """Exactly `hop` samples at a time; silence while the TV isn't sending. The microphone's blocks get a slow
+        gain ride (see agc); the TV's own sound passes through as it is."""
         await self.start()
+        alpha = 1 - np.exp(-hop / SAMPLE_RATE / MIC_AGC_TAU_S)
+        level = None
         buf = np.zeros(0, np.float32)
         while True:
             try:
-                buf = np.concatenate([buf, await asyncio.wait_for(self.queue.get(), TV_GAP_S)])
+                src, block = await asyncio.wait_for(self.queue.get(), TV_GAP_S)
             except asyncio.TimeoutError:
-                buf = np.zeros(hop, np.float32)
+                src, block = None, np.zeros(hop, np.float32)
+            if src != self.source:
+                log.info("hearing %s", {"p": "the TV's own sound", "m": "the room, through the TV's microphone"}.get(src, "nothing from the TV"))
+                self.source = src
+            if src == "m":
+                rms = float(np.sqrt(np.mean(block ** 2))) if len(block) else 0.0
+                if rms > TV_NOISE_RMS and not hold():
+                    level = rms if level is None else level + alpha * (rms - level)
+                gain = 1.0 if level is None else min(TV_MAX_GAIN, max(1.0, MIC_TARGET_RMS / level))
+                block = np.clip(block * gain, -1, 1)
+            buf = np.concatenate([buf, block])
             while len(buf) >= hop:
                 yield buf[:hop]
                 buf = buf[hop:]
@@ -142,9 +159,8 @@ class TVFeed:
 TV_FEED = TVFeed()
 
 
-async def tv_hops(hop, hold=lambda: False):
-    async for block in agc(TV_FEED.hops(hop), hop, hold, TV_MAX_GAIN, TV_NOISE_RMS):
-        yield block
+def tv_hops(hop, hold=lambda: False):
+    return TV_FEED.hops(hop, hold)
 
 
 def room_hops(hop, hold=lambda: False):
