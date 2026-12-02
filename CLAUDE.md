@@ -77,7 +77,12 @@ common/               shared by every service: env.py (.env, Home Assistant's ad
                       and ha.py (the HA websocket client). Import these, not music_sync.service (that pulls in audio)
 logs/                 every service's output, <name>.log, and the supervisor's home.log (git-ignored)
 stack/                supervisor run by ./home: starts, restarts and stops the Mac-side services; publishes sensor.system_health
-music_sync/           audio capture -> beat/tempo analysis -> light show; Spotify now-playing and album palettes
+music_sync/           audio capture -> beat/tempo analysis -> light show; Spotify now-playing and album palettes.
+                      On the server (MUSIC_SYNC_MIC=tv, no system audio): the room is the TV's far-field mic, streamed
+                      by tv-app TvMic.kt (PCM s16le 44.1 kHz mono, TCP :8797, while input_boolean.music_sync is on) into
+                      capture.TVFeed (≤64 blocks, drops oldest; silence after 0.5 s; AGC up to 160×). It steps aside while
+                      the Mac's music_sync runs. tests.test_tv_mic. The TV mic hears its speakers at ~-64 dBFS, silence
+                      -89; the output-mix Visualizer is cleaner (-9) but silent for Netflix (DRM), so the mic it is
 announce/             speaks `home_say` events: on the Mac with `say` (or cast to the TV); on the server with Piper on
                       the TV, only while the Mac's announce isn't running, and never over something playing (IDLE_APPS).
                       The server's way never casts: /api/tts_get_url → sensor.tv_say {path, at, open_hub}; the TV app's
