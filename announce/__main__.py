@@ -5,9 +5,10 @@ Home Assistant's /local/ folder under a random name, waits for the TV to finish 
 closes the cast player so the TV goes back to where it was. If the TV doesn't come up, it says it on the Mac instead.
 
 On the server (no `say`), it speaks with Home Assistant's Piper voice (tts.piper, the voice assistant's) on the TV,
-and only while the Mac's own announce service isn't running (sensor.system_health_mac): for target "tv" it waits for
-the TV like the Mac does; for anything else it speaks on the TV only if the TV is idle (its home screen, the Hub app,
-the screensaver), so it never talks over a film. Either way, nothing on the Mac is needed for "Welcome home".
+and only while the Mac's own announce service isn't running (sensor.system_health_mac): the voice as an MP3 from Home
+Assistant, played by the TV app itself inside the Hub (sensor.tv_say; tv-app TvVoice.kt), so no Cast receiver screen
+comes up. For target "tv" it waits for the TV to come on; for anything else it speaks only if the TV is idle (its home
+screen, the Hub app, the screensaver), so it never talks over a film. Either way, nothing on the Mac is needed for "Welcome home".
 
 On the Mac it uses macOS's own text to speech (`say`), so it's instant and needs no cloud service. It picks the most natural
 British voice that's installed: the Premium and Enhanced voices (System Settings > Accessibility > Spoken Content >
@@ -16,6 +17,7 @@ overrides the choice. The voice list is re-read for every announcement, so a new
 queue rather than talk over each other. Run by ./home up.
 """
 import asyncio
+import json
 import logging
 import os
 import re
@@ -24,6 +26,7 @@ import shutil
 import socket
 import subprocess
 import time
+import urllib.request
 import wave
 from pathlib import Path
 
@@ -31,7 +34,7 @@ import telemetry
 
 import websockets
 
-from common.env import load_env
+from common.env import ha_http, load_env
 from common.ha import HA
 from common.mac import mac_running
 
@@ -188,8 +191,31 @@ def tv_idle(st: dict) -> bool:
     return tv.get("state") == "on" and (tv.get("attributes") or {}).get("app_id") in IDLE_APPS
 
 
+TV_SAY = "sensor.tv_say"  # what the TV app should say: it plays it itself, in the Hub (no Cast receiver on screen)
+
+
+def _ha_rest(path: str, body: dict) -> dict:
+    req = urllib.request.Request(f"{ha_http()}{path}", data=json.dumps(body).encode(), method="POST",
+                                 headers={"Authorization": f"Bearer {os.environ['TOKEN']}", "Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.loads(r.read() or b"{}")
+
+
+def voice_file(text: str) -> str:
+    """Piper's reading of `text` as an MP3 Home Assistant serves (/api/tts_proxy/...; fetched without a token)."""
+    return _ha_rest("/api/tts_get_url", {"engine_id": PIPER, "message": text, "cache": True})["path"]
+
+
+def say_on_tv(path: str, text: str, open_hub: bool):
+    """Tells the TV app (its Home button service, which may open activities) to play it: sensor.tv_say, a new id
+    each time. open_hub: bring the Hub to the front first (the TV was idle or just woke), never over a film."""
+    _ha_rest(f"/api/states/{TV_SAY}", {"state": secrets.token_hex(4), "attributes": {
+        "friendly_name": "TV says", "path": path, "text": text, "at": time.time(), "open_hub": open_hub}})
+
+
 async def speak_with_piper(ha: HA, data: dict, lock: asyncio.Lock):
-    """The server's way: Piper through Home Assistant, cast to the TV, then the TV's cast player closed again."""
+    """The server's way: Piper's voice as a file, played by the TV app inside the Hub (sensor.tv_say). Casting it put
+    Cast's "Default Media Receiver" screen over everything."""
     text = str(data.get("text") or "").strip()[:MAX_CHARS]
     if not text:
         return
@@ -199,26 +225,18 @@ async def speak_with_piper(ha: HA, data: dict, lock: asyncio.Lock):
             return  # the Mac is here and speaks it in its own voice
         if data.get("target") == "tv":
             deadline = time.monotonic() + TV_WAIT_S
-            while not tv_ready({k: v["state"] for k, v in st.items()}):
+            while (st.get(TV_REMOTE) or {}).get("state") != "on":
                 if time.monotonic() > deadline:
                     return log.warning("the TV didn't come on; not saying it")
                 await asyncio.sleep(1)
                 st = await states(ha)
             await asyncio.sleep(TV_SETTLE_S)
-        elif not (tv_idle(st) and tv_ready({k: v["state"] for k, v in st.items()})):
+            st = await states(ha)
+        elif not tv_idle(st):
             return log.info("not speaking: the TV is off or playing something, and there's no Mac to say it on")
-        await ha.call(type="call_service", domain="tts", service="speak", target={"entity_id": PIPER},
-                      service_data={"media_player_entity_id": TV_CAST, "message": text, "cache": True})
-        log.info("speaking %d characters on the TV (Piper)", len(text))
-        # let it play (roughly 14 characters a second), then close the cast player we opened, if it's still ours
-        await asyncio.sleep(3 + len(text) / 14)
-        for _ in range(20):
-            cast = (await states(ha)).get(TV_CAST, {})
-            if cast.get("state") != "playing":
-                break
-            await asyncio.sleep(1)
-        if cast.get("attributes", {}).get("app_name") == CAST_PLAYER:
-            await ha.call(type="call_service", domain="media_player", service="turn_off", target={"entity_id": TV_CAST})
+        path = await asyncio.to_thread(voice_file, text)
+        await asyncio.to_thread(say_on_tv, path, text, tv_idle(st))
+        log.info("speaking %d characters on the TV, in the Hub (Piper)", len(text))
 
 
 def clean_old_audio(max_age_s=600):

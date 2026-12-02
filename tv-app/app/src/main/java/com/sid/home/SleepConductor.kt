@@ -38,7 +38,15 @@ object SleepConductor {
         started = true
         val c = context.applicationContext
         val home = HomeState()
-        HaClient(BuildConfig.HA_URL, BuildConfig.HA_TOKEN, home).start()
+        val client = HaClient(BuildConfig.HA_URL, BuildConfig.HA_TOKEN, home).also { it.start() }
+        // waking from standby: reconnect at once rather than wait out a dead socket
+        val woke = object : android.content.BroadcastReceiver() {
+            override fun onReceive(ctx: Context, intent: Intent) = client.fresh()
+        }
+        val screenOn = android.content.IntentFilter(Intent.ACTION_SCREEN_ON)
+        if (android.os.Build.VERSION.SDK_INT >= 33) c.registerReceiver(woke, screenOn, Context.RECEIVER_EXPORTED)
+        else c.registerReceiver(woke, screenOn)
+        TvVoice.watch(c, home, scope) // the house's voice (Welcome home), played here inside the Hub
         scope.launch {
             var last: Phase? = null // the first state seen is where things already are: nothing to do for it
             home.entities.map { it[TIMER] }.map { phase(it?.state, it?.bool("starting")) }.distinctUntilChanged()

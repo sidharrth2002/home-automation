@@ -321,14 +321,14 @@ Music sync never touches this bulb.
 
 `homeassistant/scripts/welcome_home.json` is the sequence. WiZ bulbs can't do transitions, so the power-up is a
 quick ramp of brightness steps in blue before they settle to 2700K, and the desk lamp comes on at its adaptive level.
-If the TV was off it's switched on and the greeting plays through it, about 15 seconds after the press, most of
-that the TV booting. If it was already on, the greeting comes from the Mac straight away, so it doesn't cut off
-whatever's playing.
+If the TV was off it's switched on (pressed again if it ignores the first) and the greeting plays inside the Hub,
+about 15 seconds after the press, most of that the TV booting. If it was already on, it's said only when the TV is
+idle, so it never cuts off whatever's playing.
 
 The voice is `announce/`. It speaks with macOS's own text to speech whenever Home Assistant fires a `home_say`
-event, so any script or automation can say something. With `"target": "tv"` it renders the speech to a WAV under a
-random name in `/local/announce/`, waits for the TV to wake, casts it, then closes the cast player. If the TV
-doesn't come up, it says it on the Mac instead.
+event, so any script or automation can say something. On the server it uses the voice assistant's Piper voice: Home
+Assistant renders it to an MP3, and the TV app plays it itself, bringing the Hub to the front first if the TV was
+idle or just woke. Nothing is cast, so Google's "Default Media Receiver" screen never takes over the TV.
 
 ```json
 {"event": "home_say", "event_data": {"text": "Goodnight, Sid.", "target": "tv"}}
