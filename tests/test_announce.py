@@ -71,22 +71,27 @@ def server_voice():
                                                                           "services": {"announce": {"state": mac_announce}}}}
         return FakeHA(st)
 
-    real_sleep = asyncio.sleep
+    real_sleep, real_file, real_say = asyncio.sleep, an.voice_file, an.say_on_tv
     an.asyncio.sleep = lambda *_: real_sleep(0)
+    an.voice_file = lambda text: f"/api/tts_proxy/{len(text)}.mp3"
     try:
-        for app, mac, target, spoken in [("com.sid.home", None, None, True),              # the Hub's screensaver: say it
-                                         ("com.netflix.ninja", None, None, False),       # a film: stay quiet
-                                         ("com.netflix.ninja", None, "tv", True),        # asked for the TV: say it
-                                         ("com.sid.home", "running", None, False)]:      # the Mac is here: its job
+        # the TV app plays it inside the Hub (sensor.tv_say); it only brings the Hub up when the TV isn't showing a film
+        for app, mac, target, spoken, open_hub in [("com.sid.home", None, None, True, True),          # the Hub's screensaver
+                                                   ("com.netflix.ninja", None, None, False, None),    # a film: stay quiet
+                                                   ("com.netflix.ninja", None, "tv", True, False),    # asked for: no Hub over it
+                                                   ("com.google.android.apps.tv.launcherx", None, "tv", True, True),  # just woke
+                                                   ("com.sid.home", "running", None, False, None)]:   # the Mac is here: its job
+            said = []
+            an.say_on_tv = lambda path, text, hub: said.append((path, text, hub))
             ha = home(app, mac)
             asyncio.run(an.speak_with_piper(ha, {"text": "Welcome home, Sid.", **({"target": target} if target else {})},
                                             asyncio.Lock()))
-            said = any(c[:2] == ("tts", "speak") for c in ha.calls)
-            assert said == spoken, (app, mac, target, ha.calls)
+            assert bool(said) == spoken, (app, mac, target, said)
+            assert not any(c[:2] == ("tts", "speak") for c in ha.calls), "never cast: that put a receiver screen on the TV"
             if said:
-                assert ha.calls[0][2]["media_player_entity_id"] == an.TV_CAST and ha.calls[0][2]["message"] == "Welcome home, Sid."
+                assert said[0] == ("/api/tts_proxy/18.mp3", "Welcome home, Sid.", open_hub), said
     finally:
-        an.asyncio.sleep = real_sleep
+        an.asyncio.sleep, an.voice_file, an.say_on_tv = real_sleep, real_file, real_say
     print("server voice OK")
 
 

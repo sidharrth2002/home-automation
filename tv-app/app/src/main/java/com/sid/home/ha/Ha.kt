@@ -125,6 +125,10 @@ class HaClient(private val baseUrl: String, private val token: String, private v
         })
     }
 
+    /** The TV just woke: a socket from before it slept may be dead without knowing it. Start a fresh one now, so
+     *  what was said while it woke (sensor.tv_say) arrives in seconds, not after the backoff. */
+    fun fresh() { backoffMs = 1000; socket?.cancel() }
+
     private fun retry() {
         authed = false
         home.connected.value = false

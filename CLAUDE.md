@@ -79,7 +79,9 @@ logs/                 every service's output, <name>.log, and the supervisor's h
 stack/                supervisor run by ./home: starts, restarts and stops the Mac-side services; publishes sensor.system_health
 music_sync/           audio capture -> beat/tempo analysis -> light show; Spotify now-playing and album palettes
 announce/             speaks `home_say` events: on the Mac with `say` (or cast to the TV); on the server with Piper on
-                      the TV, only while the Mac's announce isn't running, and never over something playing (IDLE_APPS)
+                      the TV, only while the Mac's announce isn't running, and never over something playing (IDLE_APPS).
+                      The server's way never casts: /api/tts_get_url → sensor.tv_say {path, at, open_hub}; the TV app's
+                      TvVoice (HomeButtonService's process) brings the Hub up if open_hub and plays it (MediaPlayer)
 core/                 central state service: SQLite (data/core/core.db) + FastAPI on 127.0.0.1:8790; publishes sensor.investments
 skills/home-state/    Claude Code skill (+ stdlib client) other sessions use to read/write core; bin/install-skill
 home_mcp/             the same for Claude Desktop's chat: a stdlib MCP server (stdio) over core with the skill's token
