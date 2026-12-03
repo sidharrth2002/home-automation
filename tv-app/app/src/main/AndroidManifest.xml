@@ -9,6 +9,8 @@
     <!-- Music sync hears the TV's own sound (Android's playback capture), which needs a screen-capture grant held by a
          foreground service (TvMic.kt); tv-app/deploy pre-approves it (appops PROJECT_MEDIA), so there's no prompt. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- the sleep timer holds the TV awake while it runs (SleepConductor): its inactivity timeout cut the music short -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <!-- The apps the home screen opens (Android 11+ only shows an app the packages it declares). -->
     <queries>

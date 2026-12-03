@@ -81,8 +81,8 @@ music_sync/           audio capture -> beat/tempo analysis -> light show; Spotif
                       On the server (MUSIC_SYNC_MIC=tv, no system audio) it hears the TV, streamed by tv-app TvMic.kt while
                       input_boolean.music_sync is on: TCP :8797, 20 ms frames [source byte, u16le count, s16le 44.1 kHz
                       mono]. "p" = the TV's own sound (AudioPlaybackCapture via a MediaProjection grant: appops
-                      PROJECT_MEDIA allow, set by tv-app/deploy, so no prompt; asked for only while the Hub, launcher or a
-                      music app is in front, since the invisible CaptureGrant activity pauses a film; ~-18 dBFS; Spotify
+                      PROJECT_MEDIA allow, set by tv-app/deploy, so no prompt; asked for only while the Hub or launcher is in
+                      front: the invisible CaptureGrant activity pauses a film and took Spotify's focus; ~-18 dBFS; Spotify
                       allows it, Netflix is silent), passed through as is; "m" = the far-field mic (~-64 dBFS, silence -89),
                       gain-ridden up to 160×. "p" wins while it had sound in the last 1.5 s. capture.TVFeed: ≤64 frames
                       (drops oldest), silence after 0.5 s. Steps aside while the Mac's music_sync runs. tests.test_tv_mic.
@@ -550,6 +550,8 @@ find). Testing takes over the TV screen, so ask first.
   Spotify app on it over adb (open_spotify_on_tv: Spotify only lists the TV while its app is up), and every call on
   the TV's device goes through Sleeper._spotify, which re-finds the TV on a 404 (it drops out or changes id when
   it dozes) and retries once.
+- While sensor.sleep_timer is on, SleepConductor holds a SCREEN_DIM wake lock: the TV's own inactivity sleep
+  (secure sleep_timeout, 19 min here) otherwise cut timers short (Spotify then 403s on the final pause).
 - The TV app doesn't rely on that adb (the TV switches debugging off when its Wi-Fi drops): SleepConductor.kt, started
   by HomeButtonService (its own process, which may open activities from the background, with its own HaClient),
   watches sensor.sleep_timer. `starting` → it opens Spotify (leanback intent); once playing (starting false) it waits
