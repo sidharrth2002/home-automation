@@ -550,8 +550,9 @@ find). Testing takes over the TV screen, so ask first.
   Spotify app on it over adb (open_spotify_on_tv: Spotify only lists the TV while its app is up), and every call on
   the TV's device goes through Sleeper._spotify, which re-finds the TV on a 404 (it drops out or changes id when
   it dozes) and retries once.
-- While sensor.sleep_timer is on, SleepConductor holds a SCREEN_DIM wake lock: the TV's own inactivity sleep
-  (secure sleep_timeout, 19 min here) otherwise cut timers short (Spotify then 403s on the final pause).
+- `Awake` (SleepConductor.kt) holds a SCREEN_DIM wake lock while sensor.sleep_timer is on or music plays
+  (AudioManager.isMusicActive, polled every 20 s, 2 min grace): the TV's own inactivity sleep (secure sleep_timeout,
+  19 min here) ignores background music and cut sleep timers short (Spotify then 403s on the final pause).
 - The TV app doesn't rely on that adb (the TV switches debugging off when its Wi-Fi drops): SleepConductor.kt, started
   by HomeButtonService (its own process, which may open activities from the background, with its own HaClient),
   watches sensor.sleep_timer. `starting` → it opens Spotify (leanback intent); once playing (starting false) it waits
