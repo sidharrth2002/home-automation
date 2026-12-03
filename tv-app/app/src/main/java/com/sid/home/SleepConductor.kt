@@ -21,6 +21,7 @@ import kotlinx.coroutines.launch
 object SleepConductor {
     private const val TIMER = "sensor.sleep_timer"
     private const val SPOTIFY = "com.spotify.tv.android"
+    private const val MUSIC_GRACE_MS = 2 * 60_000L // a pause between songs isn't "stopped"
     private const val SETTLE_MS = 6_000L // Spotify's own screen first, then the night screen once it's playing
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var started = false
@@ -51,7 +52,18 @@ object SleepConductor {
         // the TV puts itself to sleep after its "no remote for a while" timeout (19 min here) whatever's playing, which
         // cut sleep timers short: hold it awake while one runs (from the first state seen too: a restart mid-timer)
         scope.launch {
-            home.entities.map { it[TIMER]?.state == "on" }.distinctUntilChanged().collect { awake(c, it) }
+            home.entities.map { it[TIMER]?.state == "on" }.distinctUntilChanged().collect { Awake.hold(c, "sleep timer", it) }
+        }
+        // and while music plays (any app, Spotify in the background included), until MUSIC_GRACE_MS of quiet
+        scope.launch {
+            val audio = c.getSystemService(android.media.AudioManager::class.java)
+            var heard = 0L
+            while (true) {
+                val now = System.currentTimeMillis()
+                if (audio.isMusicActive) heard = now
+                Awake.hold(c, "music", heard > 0 && now - heard < MUSIC_GRACE_MS)
+                delay(20_000)
+            }
         }
         scope.launch {
             var last: Phase? = null // the first state seen is where things already are: nothing to do for it
@@ -67,21 +79,6 @@ object SleepConductor {
         }
     }
 
-    private var wake: android.os.PowerManager.WakeLock? = null
-
-    /** Keeps the screen from timing out (dim is enough: the night screen is near black). The timer's end turns the TV
-     *  off itself; the remote's power button still works as ever. */
-    @Suppress("DEPRECATION")
-    private fun awake(c: Context, on: Boolean) {
-        if (on && wake == null) {
-            wake = c.getSystemService(android.os.PowerManager::class.java)
-                .newWakeLock(android.os.PowerManager.SCREEN_DIM_WAKE_LOCK, "home:sleep_timer").also { it.acquire(4 * 60 * 60_000L) }
-        } else if (!on) {
-            wake?.let { if (it.isHeld) it.release() }
-            wake = null
-        }
-    }
-
     private fun openSpotify(c: Context) = runCatching {
         c.packageManager.getLeanbackLaunchIntentForPackage(SPOTIFY)?.let { c.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
@@ -89,5 +86,29 @@ object SleepConductor {
     private fun openNightScreen(c: Context) = runCatching {
         c.startActivity(Intent(c, HomeActivity::class.java).putExtra("saver", true)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+    }
+}
+
+/**
+ * Keeps the TV from putting itself to sleep after its "no remote for a while" timeout (secure sleep_timeout, 19 min
+ * here), which ignores music: while a sleep timer runs (it turns the TV off itself at the end) or music plays. Dim is
+ * enough. The remote's power button works as ever, and the TV's own 4-hour "are you still there?" still applies.
+ */
+object Awake {
+    private val reasons = mutableSetOf<String>()
+    private var lock: android.os.PowerManager.WakeLock? = null
+
+    @Synchronized @Suppress("DEPRECATION")
+    fun hold(c: Context, reason: String, on: Boolean) {
+        if (on) reasons += reason else reasons -= reason
+        if (reasons.isNotEmpty() && lock == null) {
+            lock = c.getSystemService(android.os.PowerManager::class.java)
+                .newWakeLock(android.os.PowerManager.SCREEN_DIM_WAKE_LOCK, "home:awake").also { it.acquire() }
+            android.util.Log.i("Awake", "keeping the TV awake: ${reasons.joinToString()}")
+        } else if (reasons.isEmpty() && lock != null) {
+            lock?.let { if (it.isHeld) it.release() }
+            lock = null
+            android.util.Log.i("Awake", "the TV may sleep again")
+        }
     }
 }
