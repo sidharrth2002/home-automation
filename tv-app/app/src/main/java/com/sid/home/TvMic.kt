@@ -39,7 +39,7 @@ import kotlin.math.sqrt
  *  - "p", the TV's own sound (Android's playback capture): clean and exact, for apps that allow it (Spotify,
  *    YouTube). Getting it needs a screen-capture grant (pre-approved over adb: appops PROJECT_MEDIA allow, so no
  *    prompt) through a brief invisible activity, which pauses whatever's in front: so it's only asked for while
- *    the Hub, the home screen or a music app is up (CAPTURE_FRONT), never over a film.
+ *    the Hub or the home screen is up (CAPTURE_FRONT), never over an app.
  *  - "m", the TV's far-field microphone: every app, Netflix too (copy-protected apps are silent to playback
  *    capture), quieter; the server rides its gain.
  * The TV's own sound wins whenever it has had something in the last PREFER_MS; otherwise the microphone.
@@ -62,9 +62,9 @@ object TvMic {
     private const val PREFER_MS = 1500L // the TV's own sound had something this recently: it wins over the mic
     private const val SOUND_RMS = 0.001 // about -60 dBFS: the TV's own sound is "something" above this
     private const val ASK_EVERY_MS = 30_000L
-    /** Up front when it's fine to flash the invisible capture activity (and worth it: these can be captured). */
-    private val CAPTURE_FRONT = setOf("com.sid.home", "com.google.android.apps.tv.launcherx", "com.google.android.tvlauncher",
-        "com.spotify.tv.android", "com.google.android.youtube.tv", "com.google.android.youtube.tvmusic")
+    /** Up front when it's fine to flash the invisible capture activity: only the Hub or the home screen, never an app
+     *  you've just opened (it took the remote's focus from Spotify once). The grant then lasts the whole session. */
+    private val CAPTURE_FRONT = setOf("com.sid.home", "com.google.android.apps.tv.launcherx", "com.google.android.tvlauncher")
 
     @Volatile private var on = false
     @Volatile private var lastPlaybackSound = 0L

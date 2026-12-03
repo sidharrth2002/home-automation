@@ -48,6 +48,11 @@ object SleepConductor {
         else c.registerReceiver(woke, screenOn)
         TvVoice.watch(c, home, scope) // the house's voice (Welcome home), played here inside the Hub
         TvMic.watch(c, home, scope) // music sync's ears: the TV's microphone, streamed to the server while it's on
+        // the TV puts itself to sleep after its "no remote for a while" timeout (19 min here) whatever's playing, which
+        // cut sleep timers short: hold it awake while one runs (from the first state seen too: a restart mid-timer)
+        scope.launch {
+            home.entities.map { it[TIMER]?.state == "on" }.distinctUntilChanged().collect { awake(c, it) }
+        }
         scope.launch {
             var last: Phase? = null // the first state seen is where things already are: nothing to do for it
             home.entities.map { it[TIMER] }.map { phase(it?.state, it?.bool("starting")) }.distinctUntilChanged()
@@ -59,6 +64,21 @@ object SleepConductor {
                         if (last == Phase.PLAYING) openNightScreen(c)
                     }
                 }
+        }
+    }
+
+    private var wake: android.os.PowerManager.WakeLock? = null
+
+    /** Keeps the screen from timing out (dim is enough: the night screen is near black). The timer's end turns the TV
+     *  off itself; the remote's power button still works as ever. */
+    @Suppress("DEPRECATION")
+    private fun awake(c: Context, on: Boolean) {
+        if (on && wake == null) {
+            wake = c.getSystemService(android.os.PowerManager::class.java)
+                .newWakeLock(android.os.PowerManager.SCREEN_DIM_WAKE_LOCK, "home:sleep_timer").also { it.acquire(4 * 60 * 60_000L) }
+        } else if (!on) {
+            wake?.let { if (it.isHeld) it.release() }
+            wake = null
         }
     }
 
