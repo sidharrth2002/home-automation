@@ -30,16 +30,14 @@ REMOTE = os.environ.get("BACKUP_REMOTE", "gbackup:")
 KEEP_DAYS = 14
 SQLITE = ["data/core/core.db"]  # copied with the online backup API, not as files
 KEEP = [  # relative to ROOT; what a restore needs
-    ".env",
-    "data/core",  # (core.db itself comes from the snapshot; its own local backups/ are left out below)
+    ".env",  # (the core's database comes from its snapshot, SQLITE; its own local backups/ stay out)
     "data/investments", "data/secrets", "data/tv", "data/widget", "data/read_later.json",
     "data/photos/published.json", "data/photos/last_refresh", "data/photos/me.npy",
     "homeassistant/config/.storage", "homeassistant/config/configuration.yaml", "homeassistant/config/secrets.yaml",
     "homeassistant/config/automations.yaml", "homeassistant/config/scripts.yaml", "homeassistant/config/scenes.yaml",
     "homeassistant/config/blueprints",
 ]
-EXCLUDE = ["data/core/core.db", "data/core/core.db-wal", "data/core/core.db-shm", "data/core/backups",
-           "*.DS_Store", "*/__pycache__"]
+EXCLUDE = ["*.DS_Store", "*/__pycache__"]  # (tar applies these to every member, the snapshots too: no db names here)
 RCLONE_CONF = Path.home() / ".config" / "rclone" / "rclone.conf"
 
 
@@ -60,7 +58,9 @@ def archive(out: Path, stage: Path) -> Path:
            "-C", str(stage), *SQLITE]
     if RCLONE_CONF.exists():
         cmd += ["-C", str(RCLONE_CONF.parent.parent.parent), str(RCLONE_CONF.relative_to(RCLONE_CONF.parent.parent.parent))]
-    subprocess.run(cmd, check=True, capture_output=True, text=True)
+    done = subprocess.run(cmd, capture_output=True, text=True)
+    if done.returncode:
+        raise RuntimeError(f"tar failed: {done.stderr.strip()[-400:]}")
     return out
 
 
