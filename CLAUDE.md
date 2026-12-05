@@ -388,6 +388,9 @@ find). Testing takes over the TV screen, so ask first.
   MILLISECONDS — the TV's own "10 min" writes 600000; a bare minute count switches it off within seconds; -1 cancels;
   it reacts at once and fills in `tcl_app_power_off_time_expire` itself) 2 min later than ours as a backup. Last 10 min:
   Spotify volume down linearly; end: pause, volume back, TV and lights off. data/sleep.json resumes a running timer.
+  Turned down by hand (Sleeper._turned_down: the TV device's volume_percent ≥3 below what it set; only lower
+  counts, Spotify reads late) → t.volume = that, and mid-fade t.fade_from = [level, left]: it fades on down from
+  there and never back up; that level is also what the end puts back.
   Spotify: its own sign-in (`python -m sleep login`, SPOTIFY_CLIENT_ID/SECRET in .env, redirect
   http://127.0.0.1:8798/callback, token in data/secrets/spotify.json, refreshed by the service). HA's Spotify
   integration is unreliable here (its spotifyaio parser fails on Spotify's current responses, and it shows only

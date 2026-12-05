@@ -9,6 +9,8 @@ app and the phone call):
 - the last FADE_S: the TV's Spotify volume eases down to nothing (no sudden silence to wake you)
 - the end: music paused, the volume put back for next time, the TV and the lights off
 - cancel: the timer stops, the music carries on at its volume; extend {minutes}: more time (the fade restarts)
+- turned down by hand while it runs: that volume stays (the fade goes on down from it, never back up), and it's
+  the level put back at the end
 
 It reports sensor.sleep_timer (on/off; ends_at, minutes, playlist, image) and sensor.spotify_playlists (your
 playlists for the pickers) through core. A running timer survives a restart of this service (data/sleep.json).
@@ -148,6 +150,7 @@ class Sleeper:
         self.t["ends"] = max(self.t["ends"], self.now()) + max(1, int(minutes)) * 60
         self.t["minutes"] += int(minutes)
         await self._restore_volume()  # the fade starts again from the top
+        self.t.pop("fade_from", None)
         await self._tv_backup((self.t["ends"] - self.now()) / 60)
         self.save()
         self.publish()
@@ -159,13 +162,42 @@ class Sleeper:
         left = self.t["ends"] - self.now()
         if left <= 0:
             return await self.finish()
-        want = fade_volume(self.t["volume"], left)
+        if await self._turned_down(left):
+            return
+        want = self._want(left)
         applied = self.t.get("applied")
         if want != (applied if applied is not None else self.t["volume"]) and \
                 (applied is None or abs(want - applied) >= 2 or want == 0):
             await self._spotify(self.sp.volume, want)
             self.t["applied"] = want
             self.save()
+
+    def _want(self, left: float) -> int:
+        """The volume now: the fade, or, once it was turned down by hand mid-fade, down in a line from there."""
+        if self.t.get("fade_from"):
+            v0, left0 = self.t["fade_from"]
+            return max(0, round(v0 * max(0.0, left) / left0)) if left0 > 0 else 0
+        return fade_volume(self.t["volume"], left)
+
+    async def _turned_down(self, left: float) -> bool:
+        """Turned down by hand (the remote, a phone, the Hub)? Then that's the volume: never back up again. The fade
+        carries on down from it, and it's the level put back at the end. Only lower counts: Spotify can report a
+        moment late, and a stale higher reading right after a fade step mustn't undo the fade."""
+        t = self.t
+        try:
+            device = await asyncio.to_thread(self.sp.tv_device)
+        except (spotify.SpotifyError, OSError):
+            return False
+        now = (device or {}).get("volume_percent")
+        expected = t["applied"] if t.get("applied") is not None else t["volume"]
+        if now is None or (device or {}).get("id") != t["device"] or now > expected - 3:
+            return False
+        log.info("sleep timer: turned down by hand (%d -> %d); keeping it", expected, now)
+        t["volume"], t["applied"] = now, now
+        if left < FADE_S:
+            t["fade_from"] = [now, left]
+        self.save()
+        return True
 
     async def finish(self):
         t = self.t
