@@ -181,6 +181,15 @@ on the home network: neither goes through the tunnel.
 
 ## When something's wrong: what to check, in order
 
+### "Nothing answers: not SSH, not the Hub, not the tunnel (530)", though it pings
+
+It's frozen, not off the network: on 2026-12-05 memory ran out and it swapped for ~10 hours (the log says "Under
+memory pressure, flushing caches" over and over) until it was switched off and on. Since then three layers stop that
+(server/setup installs them): earlyoom stops the least needed big process first; `server/selfcheck` (every 2 min)
+restarts Home Assistant after 6 silent minutes and the machine after 12; the motherboard's watchdog restarts it if
+even that can't run. If it still happens: hold the power button 5 s, switch on again; then read what led up to it
+with `journalctl -b -1 | tail -50`. Never `du` the whole of data/ on the server: the media library is in it.
+
 Written after an evening of going in circles (2026-11-30), so the next time starts at the answer.
 
 ### "The Mac (or phone) can't reach the server, but the home works"
