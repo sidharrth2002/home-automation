@@ -1,0 +1,35 @@
+#!/bin/bash
+# Is the house answering? Run by home-selfcheck.timer every 2 minutes, as root. On 2026-12-05 the server spent ~10
+# hours swapping, every service frozen, and nothing noticed. Now: Home Assistant not answering for 6 minutes ->
+# restart its container; for 12 minutes -> restart the machine (at most once in 6 hours, never in the first 20
+# minutes after a boot). Each healthy run checks in with HC_PING_URL (.env, optional: an outside "dead man's
+# switch" such as healthchecks.io), so a server too frozen even for this still gets noticed, from outside.
+set -u
+DIR="$(cd "$(dirname "$0")/.." && pwd)"
+STATE=/var/lib/home-selfcheck
+mkdir -p "$STATE"
+log() { echo "selfcheck: $*" | systemd-cat -t home-selfcheck -p warning; }
+up_s=$(cut -d. -f1 /proc/uptime)
+((up_s < 1200)) && { echo 0 > "$STATE/fails"; exit 0; }  # still starting up
+
+if curl -s -m 20 -o /dev/null -w '%{http_code}' http://127.0.0.1:8123/manifest.json | grep -q '^200$'; then
+  echo 0 > "$STATE/fails"
+  url=$(sed -n 's/^HC_PING_URL=//p' "$DIR/.env" 2>/dev/null | tr -d "\"'")
+  [[ -n $url ]] && curl -s -m 10 -o /dev/null "$url"
+  exit 0
+fi
+
+fails=$(( $(cat "$STATE/fails" 2>/dev/null || echo 0) + 1 ))
+echo "$fails" > "$STATE/fails"
+log "Home Assistant isn't answering ($fails in a row)"
+if ((fails == 3)); then
+  log "restarting Home Assistant"
+  docker restart homeassistant >/dev/null 2>&1
+elif ((fails >= 6)); then
+  last=$(cat "$STATE/last_reboot" 2>/dev/null || echo 0)
+  if (( $(date +%s) - last > 6 * 3600 )); then
+    date +%s > "$STATE/last_reboot"
+    log "still not answering after 12 minutes: restarting the server"
+    systemctl reboot
+  fi
+fi

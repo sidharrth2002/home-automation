@@ -142,6 +142,43 @@ if [[ ! -f $DROPIN ]] || [[ $(sudo cat "$DROPIN") != "$want_dropin" ]]; then
   fi
 fi
 
+# ── Never freeze again ──────────────────────────────────────────
+# 2026-12-05: memory ran out, the server swapped for ~10 hours with every service frozen, and Linux never stepped in.
+# Three layers: earlyoom stops the least needed big process before it gets that far; the self-check restarts Home
+# Assistant, then the machine, if the house stops answering; the motherboard's watchdog restarts a machine too frozen
+# even for that.
+EARLYOOM_WANT='# home-automation (server/setup): stop the largest process before memory and swap both run out, preferring what
+# the house can do without, never what it needs.
+EARLYOOM_ARGS="-m 5 -s 20 -r 3600 --prefer ^(jellyfin|qbittorrent|tempo|pyroscope|prometheus|grafana)$ --avoid ^(sshd|systemd|dockerd|containerd|cloudflared|init)$"'
+if ! command -v earlyoom >/dev/null || [[ $(cat /etc/default/earlyoom 2>/dev/null) != "$EARLYOOM_WANT" ]]; then
+  if [[ $CHECK ]]; then need "earlyoom (the memory guard)"
+  elif sudo apt-get install -y -qq earlyoom >/dev/null && echo "$EARLYOOM_WANT" | sudo tee /etc/default/earlyoom >/dev/null \
+       && sudo systemctl enable earlyoom >/dev/null 2>&1 && sudo systemctl restart earlyoom; then
+    echo "  the memory guard (earlyoom) is on"
+  else echo "  couldn't set up earlyoom (sudo)" >&2; fi
+fi
+WATCHDOG=/etc/systemd/system.conf.d/watchdog.conf
+WATCHDOG_WANT='[Manager]
+RuntimeWatchdogSec=60s
+RebootWatchdogSec=10min'
+if [[ $(cat "$WATCHDOG" 2>/dev/null) != "$WATCHDOG_WANT" ]]; then
+  if [[ $CHECK ]]; then need "the hardware watchdog ($WATCHDOG)"
+  elif sudo mkdir -p "$(dirname "$WATCHDOG")" && echo "$WATCHDOG_WANT" | sudo tee "$WATCHDOG" >/dev/null && sudo systemctl daemon-reexec; then
+    echo "  the hardware watchdog is on (a frozen machine restarts itself)"
+  else echo "  couldn't set up the watchdog (sudo)" >&2; fi
+fi
+for f in home-selfcheck.service home-selfcheck.timer; do
+  want_unit=$(sed -e "s|@DIR@|$DIR|g" "server/$f")
+  if [[ $(cat "/etc/systemd/system/$f" 2>/dev/null) != "$want_unit" ]]; then
+    if [[ $CHECK ]]; then need "$f"
+    else echo "$want_unit" | sudo tee "/etc/systemd/system/$f" >/dev/null; SELFCHECK_NEW=1; fi
+  fi
+done
+if [[ ${SELFCHECK_NEW:-} ]]; then
+  sudo systemctl daemon-reload && sudo systemctl enable --now home-selfcheck.timer >/dev/null 2>&1 \
+    && echo "  the self-check runs every 2 minutes"
+fi
+
 # ── systemd ─────────────────────────────────────────────────────
 UNIT=/etc/systemd/system/home-stack.service
 want=$(sed -e "s|@USER@|$USER|g" -e "s|@DIR@|$DIR|g" server/home-stack.service)
