@@ -389,7 +389,15 @@ fun HealthCard(ctx: Ctx, connected: Boolean, calendars: Int, modifier: Modifier 
         if (down.isEmpty()) Triple(Lvl.OK, "Bulbs", "All ${Ids.lights.size} reachable") else if (down.size == Ids.lights.size) Triple(Lvl.BAD, "Bulbs", "None reachable")
         else Triple(Lvl.WARN, "Bulbs", "${down.joinToString { it.second }} unreachable"),
         if (tvE == null || tvE.state == "unavailable") Triple(Lvl.WARN, "TV", "Unreachable") else Triple(Lvl.OK, "TV", if (tvE.state == "on") "On" else "Standby"),
-    ) + listOfNotNull(ctx.s["sensor.bedside_dial"]?.let { d -> // the bedside box: its dial goes unavailable while the board is offline
+    ) + listOfNotNull(ctx.s["sensor.backup"]?.let { b -> // the nightly backup to Google Drive: a missed night or a failure
+        val age = parseTime(b.str("at"))
+        val stale = age == null || age.isBefore(LocalDateTime.now().minusHours(36))
+        when {
+            b.state == "failed" -> Triple(Lvl.BAD, "Backup", "Failed: ${b.str("error").orEmpty().take(60)}")
+            stale -> Triple(Lvl.WARN, "Backup", "Last one ${ago(age)}")
+            else -> Triple(Lvl.OK, "Backup", "Google Drive · ${ago(age)} · ${b.num("mb") ?: 0.0} MB")
+        }
+    }, ctx.s["sensor.bedside_dial"]?.let { d -> // the bedside box: its dial goes unavailable while the board is offline
         if (d.state == "unavailable") Triple(Lvl.WARN, "Bedside box", "Offline · unplugged, or off the Wi-Fi")
         else Triple(Lvl.OK, "Bedside box", "Online · dial at ${d.state.toDoubleOrNull()?.toInt() ?: 0}%")
     })

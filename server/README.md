@@ -179,7 +179,20 @@ on the home network: neither goes through the tunnel.
 | `server/check-hardware` | the hardware, again (e.g. after adding memory) |
 | `git pull && ./home reload` | ship a change to the server |
 
-## When something's wrong: what to check, in order
+## Restoring from the backup
+
+Every night at 03:30 the server backs up what can't be rebuilt (the core's database, Home Assistant's state and
+config, the services' state and sign-ins, `.env`, the rclone settings) to Google Drive, encrypted: Google sees only
+scrambled names in a `home-backups` folder. The last 14 nights are kept; the Hub's System health shows the last one.
+
+- On the server, while it works: `.venv/bin/python -m backup list`, then
+  `.venv/bin/python -m backup restore home-YYYY-MM-DD.tar.zst ~/restored` (never over the live files: it refuses),
+  and copy back what's needed (stop the services first: `./home down`).
+- On a new machine: the key is in the Mac's Keychain (service `home-backup`, account `rclone-crypt`: password and
+  salt). Install rclone, `rclone config` a Google Drive remote `gdrive` (scope `drive.file`) and a crypt remote over
+  `gdrive:home-backups` with that password and salt, then `rclone copy gbackup:home-YYYY-MM-DD.tar.zst .` and
+  `tar --zstd -xf` it. The archive holds `.config/rclone/rclone.conf` too.
+
 
 ### "Nothing answers: not SSH, not the Hub, not the tunnel (530)", though it pings
 

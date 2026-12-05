@@ -130,7 +130,7 @@ card shows its log, live while it runs, on the phone or the desktop.
   </tr>
   <tr>
     <td valign="top"><img src="docs/icons/read.svg" width="40"><br><b>Read later, on the TV</b><br><sub>Share an article from the phone: the server keeps just the article and reads it aloud in the local voice, so it's there to read on the TV or the Hub, or to listen to while cooking.</sub></td>
-    <td></td>
+    <td valign="top"><img src="docs/icons/core.svg" width="40"><br><b>Backed up every night</b><br><sub>What can't be rebuilt goes to Google Drive at 03:30, encrypted before it leaves the house: Google only sees scrambled names. Two weeks kept, a restore tested, and the Hub shows when the last one ran.</sub></td>
   </tr>
 </table>
 
