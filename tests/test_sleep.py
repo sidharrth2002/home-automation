@@ -14,12 +14,16 @@ class FakeSpotify:
     def __init__(self, tv=True):
         self.calls, self.tv = [], tv
 
+    vol = 40  # what the TV's Spotify volume reads: the timer's own changes, or a hand on the remote
+
     def tv_device(self):
-        return {"id": "tv1", "name": "Living room TV", "type": "TV", "volume_percent": 40} if self.tv else None
+        return {"id": "tv1", "name": "Living room TV", "type": "TV", "volume_percent": self.vol} if self.tv else None
 
     def play(self, d, uri): self.calls.append(("play", d, uri))
     def pause(self, d): self.calls.append(("pause", d))
-    def volume(self, d, v): self.calls.append(("volume", d, v))
+    def volume(self, d, v):
+        self.calls.append(("volume", d, v))
+        self.vol = v
 
 
 def run():
@@ -80,7 +84,42 @@ def run():
                 assert ("media_player", "turn_off", sl.TV) in ha and ("light", "turn_off", sl.ROOM_LIGHTS) in ha
                 assert s.t is None and reports[-1][1] == "off" and not sl.STATE.exists()
 
+                # turned down by hand mid-fade: it stays down, and the fade goes on down from there
+                sp.vol = 40
+                await s.start("spotify:playlist:1", "Night", 30, playlists)
+                clock[0] += 22 * 60  # 8 min left: the fade has it at 32
+                await s.tick()
+                assert sp.calls[-1] == ("volume", "tv1", 32)
+                sp.vol = 12  # a hand on the remote
+                clock[0] += 15
+                await s.tick()
+                assert sp.calls[-1] == ("volume", "tv1", 32), "the timer doesn't touch it on the step that notices"
+                for _ in range(8):  # the next two minutes: never back above 12, on down from it
+                    clock[0] += 15
+                    await s.tick()
+                    assert sp.vol <= 12, sp.vol
+                assert sp.vol < 12, "and still fading"
+                clock[0] += 10 * 60
+                await s.tick()
+                assert sp.calls[-1] == ("volume", "tv1", 12), "the end puts back the level chosen by hand"
+
+                # turned down before the fade: the fade starts from that, not the old level
+                sp.vol = 40
+                await s.start("spotify:playlist:1", "Night", 30, playlists)
+                clock[0] += 5 * 60
+                sp.vol = 25
+                await s.tick()
+                clock[0] += 20 * 60  # 5 min left: halfway down from 25, not from 40
+                await s.tick()
+                assert sp.calls[-1] == ("volume", "tv1", 12), sp.calls[-1]
+                sp.vol = 30  # a stale, higher reading right after a fade step is ignored
+                clock[0] += 60
+                await s.tick()
+                assert sp.calls[-1][2] < 12
+                await s.cancel()
+
                 # cancel: the music carries on; the TV's backup timer is cleared
+                sp.vol = 40
                 await s.start("spotify:playlist:1", "Night", 45, playlists)
                 ha.clear()
                 await s.cancel()

@@ -388,7 +388,7 @@ through `sdkmanager`).
 `python -m sleep` runs the timer, started from the Hub, the TV app or the phone (`script.sleep_timer_start`, with a
 playlist and a length). It wakes the TV if it's off, plays the playlist on it through Spotify Connect, and starts
 `script.sleep_lights`: music sync off, then a warm glow stepping down to dark. Over the last ten minutes the volume
-fades in a straight line; at the end the music pauses, the volume goes back to where it was, and the TV and lights
+fades in a straight line (turn it down yourself and it stays down, fading on from there); at the end the music pauses, the volume goes back to where it was, and the TV and lights
 go off. The TV's own sleep timer is set over adb two minutes later, as a backup (the TCL setting
 `tcl_app_power_off_time_delay` is in milliseconds). A running timer survives a restart. While it runs, the Hub and
 the TV count down. The TV app follows the timer itself (no adb needed): it opens Spotify as the timer starts, and once
