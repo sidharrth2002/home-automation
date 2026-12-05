@@ -61,12 +61,24 @@ def migrate_legacy(db: DB):
     log.info("migrated the last HL snapshot (%d accounts)", len(accounts))
 
 
-DEFAULT_SCHEDULES = [  # name, kind, title, every_s; created once, then edited over the API
+DEFAULT_SCHEDULES = [  # name, kind, title, every_s[, first at HH:MM]; created once, then edited over the API
     ("revalue", "revalue", "Revalue hand-written holdings from FT prices", 3600),
     ("photos-look", "photos-look", "Look at a batch of photos", 86400),  # once a day: OneDrive's throttling
     ("premium-bonds", "premium-bonds", "Check Premium Bonds prizes", 86400),
     ("exposure", "exposure", "Fetch the funds' asset and regional breakdowns", 86400),
+    ("backup", "backup", "Back up to Google Drive (encrypted)", 86400, "03:30"),  # quiet: nobody's using the house
 ]
+
+
+def until(hhmm: str, now: float | None = None) -> float:
+    """Seconds until the next HH:MM, local time."""
+    import datetime
+    now_dt = datetime.datetime.fromtimestamp(now or time.time())
+    h, m = map(int, hhmm.split(":"))
+    at = now_dt.replace(hour=h, minute=m, second=0, microsecond=0)
+    if at <= now_dt:
+        at += datetime.timedelta(days=1)
+    return (at - now_dt).total_seconds()
 
 
 REACTIONS = {  # a change to (audit entity, key) queues a task (kind, title) right away
@@ -95,11 +107,11 @@ def reactions(db: DB):
 
 def scheduler(db: DB):
     """Queue scheduled tasks when they're due."""
-    for name, kind, title, every in DEFAULT_SCHEDULES:
+    for name, kind, title, every, *at in DEFAULT_SCHEDULES:
         try:
             tasks.schedules(db, name)
         except NotFound:
-            tasks.set_schedule(db, name, kind, title, every, by="core", first_in_s=60)
+            tasks.set_schedule(db, name, kind, title, every, by="core", first_in_s=until(at[0]) if at else 60)
     while True:
         try:
             tasks.run_due(db)
