@@ -1,0 +1,6 @@
+[Unit]
+Description=Is the house answering? (server/selfcheck)
+
+[Service]
+Type=oneshot
+ExecStart=@DIR@/server/selfcheck
