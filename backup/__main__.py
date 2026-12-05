@@ -29,11 +29,13 @@ ROOT = Path(__file__).resolve().parent.parent
 REMOTE = os.environ.get("BACKUP_REMOTE", "gbackup:")
 KEEP_DAYS = 14
 SQLITE = ["data/core/core.db"]  # copied with the online backup API, not as files
+HA_STORAGE = "homeassistant/config/.storage"  # Home Assistant's own state: some of it (auth, http) only its container
+HA_CONTAINER = "homeassistant"                 # can read, so it's copied out through Docker
 KEEP = [  # relative to ROOT; what a restore needs
     ".env",  # (the core's database comes from its snapshot, SQLITE; its own local backups/ stay out)
     "data/investments", "data/secrets", "data/tv", "data/widget", "data/read_later.json",
     "data/photos/published.json", "data/photos/last_refresh", "data/photos/me.npy",
-    "homeassistant/config/.storage", "homeassistant/config/configuration.yaml", "homeassistant/config/secrets.yaml",
+    "homeassistant/config/configuration.yaml", "homeassistant/config/secrets.yaml",
     "homeassistant/config/automations.yaml", "homeassistant/config/scripts.yaml", "homeassistant/config/scenes.yaml",
     "homeassistant/config/blueprints",
 ]
@@ -55,7 +57,7 @@ def archive(out: Path, stage: Path) -> Path:
     """The tar.zst: KEEP from ROOT, the database snapshots from `stage` (under the same paths)."""
     present = [p for p in KEEP if (ROOT / p).exists()]
     cmd = ["tar", "--zstd", "-cf", str(out), *[f"--exclude={e}" for e in EXCLUDE], "-C", str(ROOT), *present,
-           "-C", str(stage), *SQLITE]
+           "-C", str(stage), *SQLITE, HA_STORAGE]
     if RCLONE_CONF.exists():
         cmd += ["-C", str(RCLONE_CONF.parent.parent.parent), str(RCLONE_CONF.relative_to(RCLONE_CONF.parent.parent.parent))]
     done = subprocess.run(cmd, capture_output=True, text=True)
@@ -82,6 +84,9 @@ def run(progress=lambda f, m=None: None, now=None) -> dict:
         for rel in SQLITE:
             (stage / rel).parent.mkdir(parents=True, exist_ok=True)
             snapshot(ROOT / rel, stage / rel)
+        (stage / HA_STORAGE).parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["docker", "cp", f"{HA_CONTAINER}:/config/.storage", str(stage / HA_STORAGE)], check=True,
+                       capture_output=True, text=True)
         progress(0.3, "packing")
         out = archive(tmp / name, stage)
         size = out.stat().st_size
