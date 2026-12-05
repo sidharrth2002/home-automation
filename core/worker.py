@@ -324,8 +324,23 @@ def run_exposure(ctx: Context):
     return refresh(progress=ctx.progress)
 
 
+def run_backup(ctx: Context):
+    """The nightly backup to Google Drive (backup/); a failed one tells the phone, as the house can't be rebuilt
+    without it."""
+    import backup.__main__ as backup
+    try:
+        return backup.run(progress=ctx.progress)
+    except Exception as e:
+        backup.report("failed", {"error": str(e)[:300]})
+        try:
+            fire("home_notify", {"title": "Backup", "tag": "backup", "message": f"Last night's backup failed: {str(e)[:140]}"})
+        except OSError:
+            pass
+        raise
+
+
 HANDLERS = {"agent": run_agent, "run": run_job, "revalue": run_revalue, "photos-look": run_photos_look,
-            "premium-bonds": run_premium_bonds, "exposure": run_exposure}
+            "premium-bonds": run_premium_bonds, "exposure": run_exposure, "backup": run_backup}
 if not (shutil.which("claude") or (Path.home() / ".local" / "bin" / "claude").exists()):
     del HANDLERS["agent"]  # Claude Code isn't on this machine (the server): leave agent tasks to one where it is
 FINISHED = telemetry.meter().create_counter("home.tasks.finished", description="tasks finished, by kind and outcome")

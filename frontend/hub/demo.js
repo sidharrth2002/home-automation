@@ -116,6 +116,7 @@ export function demo(now = Date.now()) {
     "Slow piano", "Lo-fi nights", "Ambient drift", "Sunday morning", "Deep focus", "Cooking", "Late train home",
     "Road trip", "Quiet guitar", "Morning coffee"].map((name, i) => ({ name, uri: `spotify:playlist:demo${i}`, image: null })) });
   put("sensor.sleep_timer", "off", { friendly_name: "Sleep timer" });
+  put("sensor.backup", "ok", { friendly_name: "Backup", at: iso(now - 6 * 3600e3), mb: 3.2, kept: 14 });
   put("sensor.bedside_dial", 55, { friendly_name: "Bedside Dial", unit_of_measurement: "%" });
   // Read later: made-up articles on made-up sites
   put("sensor.read_later", 3, { friendly_name: "Read later", items: [

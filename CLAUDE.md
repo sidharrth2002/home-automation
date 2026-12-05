@@ -103,6 +103,12 @@ spotify_queue/        Spotify's Up next for the Hub: sensor.spotify_queue/_searc
                       from Spotify's player (any device) and the transport buttons (music_sync_command)
 hostwatch/            the Hub's Server card (desktop only): this machine's logs (logs/*.log, docker logs, journalctl) and vitals,
                       as `hostwatch` events, only while a Hub fires `hostwatch_watch` (every 15 s; {hello} = send the backlog)
+backup/               the nightly backup (worker kind "backup", schedule daily 03:30): core.db (sqlite online backup),
+                      HA .storage (docker cp: auth/http are root-only), HA yaml, data/{investments,secrets,tv,widget,
+                      read_later.json, photos picks}, .env, rclone.conf → tar.zst → rclone crypt remote gbackup:
+                      (Google Drive, scope drive.file, folder home-backups; names encrypted); 14 days kept;
+                      sensor.backup (Hub/TV health tile); a failure → home_notify. Key: server rclone.conf (obscured)
+                      + Mac Keychain "home-backup"/rclone-crypt. `python -m backup [list | restore <name> <dir>]`
 readlater/            Read later: home_read_later {add url | done id} (script.read_later, the share-sheet webhook) →
                       fetch (public addresses only) → trafilatura → www/read/<token>.json + Piper (Wyoming :10200) → lame MP3;
                       sensor.read_later {items}; data/read_later.json; tests.test_readlater

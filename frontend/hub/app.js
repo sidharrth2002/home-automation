@@ -392,6 +392,7 @@ section("#music", () => [SYNC, MODE, COLOURS, SENS, LAT, NOW, TV, QUEUE, SEARCH]
 });
 
 // sleep timer: fall asleep to a Spotify playlist on the TV (the sleep service runs it; see sleep/__main__.py)
+const BACKUP = "sensor.backup"; // the nightly encrypted backup to Google Drive (backup/)
 const DIAL = "sensor.bedside_dial"; // the bedside box's dial: unavailable while the board is offline
 const SLEEP_T = "sensor.sleep_timer";
 const PLAYLISTS = "sensor.spotify_playlists";
@@ -1053,7 +1054,7 @@ if (AMBIENT) setInterval(() => { quote = QUOTES[Math.floor(Math.random() * QUOTE
 const ago = (ms) => { const m = Math.round(ms / 60000); return !Number.isFinite(m) ? "no refresh yet" : m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 2880 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
 const upFor = (ms) => { const m = Math.floor(ms / 60000); return m < 60 ? `${m} min` : m < 2880 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${Math.floor(m / 1440)} d`; };
 const ageMs = (iso) => iso ? Date.now() - new Date(iso).getTime() : Infinity;
-section("#health", () => [HEALTH, HEALTH_MAC, INVEST, T212, TASKS, BONDS, PHOTOS, LIBRARY, GUEST, SYNC, MODE, HOME, WEATHER, TV, DIAL, ...LIGHTS.map((l) => l.id), ...calIds()], () => {
+section("#health", () => [HEALTH, HEALTH_MAC, INVEST, T212, TASKS, BONDS, PHOTOS, LIBRARY, GUEST, SYNC, MODE, HOME, WEATHER, TV, DIAL, BACKUP, ...LIGHTS.map((l) => l.id), ...calIds()], () => {
   const h = S[HEALTH];
   const ha = h?.attributes ?? {};
   const hAge = ageMs(ha.updated);
@@ -1128,6 +1129,13 @@ section("#health", () => [HEALTH, HEALTH_MAC, INVEST, T212, TASKS, BONDS, PHOTOS
   const bedside = !dial ? null : dial.state === "unavailable" ? ["warn", "Bedside box", "Offline · unplugged, or off the Wi-Fi"]
     : ["ok", "Bedside box", `Online · dial at ${Math.round(+dial.state || 0)}%`];
 
+  // the nightly backup: a night missed (over 36 h since the last good one) is worth a look, a failure more so
+  const bk = S[BACKUP];
+  const bkAge = ageMs(bk?.attributes?.at);
+  const backupTile = !bk ? null : bk.state === "failed" ? ["bad", "Backup", `Failed ${ago(bkAge)} · ${esc(String(bk.attributes.error ?? "").slice(0, 80))}`]
+    : bkAge > 36 * 3600_000 ? ["warn", "Backup", `Last one ${ago(bkAge)}`]
+    : ["ok", "Backup", `Google Drive · ${ago(bkAge)} · ${bk.attributes.mb} MB · ${bk.attributes.kept} kept`];
+
   const tiles = [
     conn?.connected ? ["ok", "Home Assistant", `Connected${conn.haVersion ? ` · ${esc(conn.haVersion)}` : ""}`] : ["bad", "Home Assistant", "Reconnecting…"],
     sup,
@@ -1141,6 +1149,7 @@ section("#health", () => [HEALTH, HEALTH_MAC, INVEST, T212, TASKS, BONDS, PHOTOS
     photosTile(svcTile), bondsTile(),
     cal, weather, bulbs, tvTile,
     ...(bedside ? [bedside] : []),
+    ...(backupTile ? [backupTile] : []),
   ];
   const bad = tiles.filter((t) => t[0] === "bad").length;
   const warn = tiles.filter((t) => t[0] === "warn").length;
