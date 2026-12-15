@@ -209,7 +209,9 @@ Written after an evening of going in circles (2026-11-30), so the next time star
 
 Home Assistant can't reach the internet while the server can. Seen 2026-12-05 to -15: after a power cut it started
 before Wi-Fi had an address and kept an empty DNS config (`docker exec homeassistant cat /etc/resolv.conf` shows
-no `nameserver`). `server/selfcheck` now repairs that within 2 minutes; by hand: copy `/etc/resolv.conf` over the
+no `nameserver`): Docker's boot guard (server/setup) passed on the last session's DNS servers, which were wiped a
+moment later. Now Docker waits for a name to actually resolve, `server/selfcheck` repairs an empty one within 2
+minutes, and any integration stuck retrying for 30 minutes sends a notification to the phone. By hand: copy `/etc/resolv.conf` over the
 file `docker inspect -f '{{.ResolvConfPath}}' homeassistant` names, then `docker restart homeassistant`. It also
 puts the server's name back when avahi has renamed it `homeserver-2.local` after a Wi-Fi blip (the Mac's `bin/ha`
 then says "nodename nor servname provided").

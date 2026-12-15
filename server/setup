@@ -125,14 +125,17 @@ fi
 # ── Docker waits for DNS ────────────────────────────────────────
 # Docker starts the containers at boot, and each copies the host's /etc/resolv.conf as it starts. Over Wi-Fi the
 # address can come before the DNS servers do: Home Assistant once kept an empty list, and nothing it fetched from the
-# internet (weather, calendars, Spotify) resolved until it was restarted (2026-11-30). So Docker waits for them.
+# internet (weather, calendars, Spotify) resolved until it was restarted (2026-11-30, and 2026-12-05 for ten days).
+# So Docker waits until a name actually resolves (up to 90 s, then starts anyway; server/selfcheck repairs the rest).
+# Checking that the file lists a server isn't enough: at boot it still holds the last session's, which dhcpcd wipes
+# a moment later, before Wi-Fi is up (2026-12-05: checked at 8 s, wiped at 9, containers at 12, Wi-Fi at 19).
 DROPIN=/etc/systemd/system/docker.service.d/wait-for-dns.conf
 want_dropin='[Unit]
 Wants=network-online.target
 After=network-online.target
 
 [Service]
-ExecStartPre=/bin/sh -c "for i in $(seq 60); do grep -q ^nameserver /etc/resolv.conf && exit 0; sleep 1; done; exit 0"'
+ExecStartPre=/bin/sh -c "for i in $(seq 90); do getent hosts deb.debian.org >/dev/null && exit 0; sleep 1; done; exit 0"'
 if [[ ! -f $DROPIN ]] || [[ $(sudo cat "$DROPIN") != "$want_dropin" ]]; then
   if [[ $CHECK ]]; then need "Docker waiting for DNS ($DROPIN)"
   else

@@ -487,7 +487,10 @@ find). Testing takes over the TV screen, so ask first.
 - After a power cut the server's host-network containers can start before Wi-Fi has an address and keep an empty
   resolv.conf, and a Wi-Fi blip can make avahi rename the server `homeserver-2.local`. Both look healthy from inside
   (lights work) while HA reaches nothing online or the Mac can't find the server. `server/selfcheck` repairs both every
-  2 minutes; when HA's online integrations sit in `setup_retry`, check DNS inside the container first.
+  2 minutes, and sends a home_notify when any config entry stays in setup_retry/setup_error for 30 minutes (once per
+  spell; state in /var/lib/home-selfcheck/stuck.json). Docker's boot guard (server/setup's wait-for-dns drop-in) waits
+  for `getent hosts` to succeed: a nameserver line in resolv.conf at boot is the last session's, which dhcpcd wipes.
+  When HA's online integrations sit in `setup_retry`, check DNS inside the container first.
 
 ## Live Activities (homeassistant/automations/live_activities.json)
 

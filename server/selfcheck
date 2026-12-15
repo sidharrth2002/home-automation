@@ -1,5 +1,6 @@
 #!/bin/bash
-# Is the house answering? Run by home-selfcheck.timer every 2 minutes, as root. On 2026-12-05 the server spent ~10
+# Is the house answering? Run by home-selfcheck.timer every 2 minutes, as root. (Also: containers without DNS, the
+# mDNS name, integrations stuck retrying; see below.) On 2026-12-05 the server spent ~10
 # hours swapping, every service frozen, and nothing noticed. Now: Home Assistant not answering for 6 minutes ->
 # restart its container; for 12 minutes -> restart the machine (at most once in 6 hours, never in the first 20
 # minutes after a boot). Each healthy run checks in with HC_PING_URL (.env, optional: an outside "dead man's
@@ -39,6 +40,33 @@ if curl -s -m 20 -o /dev/null -w '%{http_code}' http://127.0.0.1:8123/manifest.j
   echo 0 > "$STATE/fails"
   url=$(sed -n 's/^HC_PING_URL=//p' "$DIR/.env" 2>/dev/null | tr -d "\"'")
   [[ -n $url ]] && curl -s -m 10 -o /dev/null "$url"
+  # Answering isn't the same as working: an integration stuck retrying (no DNS, an expired sign-in) is easy to miss
+  # (calendars, Spotify and weather were down for ten days, 2026-12). Tell the phone once per spell, after 30 minutes.
+  python3 - "$DIR/.env" "$STATE/stuck.json" <<'PY' 2>&1 | while read -r l; do log "$l"; done
+import json, sys, time, urllib.request
+env = dict(l.strip().split("=", 1) for l in open(sys.argv[1]) if "=" in l and not l.lstrip().startswith("#"))
+tok = env.get("TOKEN", "").strip("\"'")
+h = {"Authorization": f"Bearer {tok}", "Content-Type": "application/json"}
+base = "http://127.0.0.1:8123/api"
+entries = json.load(urllib.request.urlopen(urllib.request.Request(f"{base}/config/config_entries/entry", headers=h), timeout=20))
+try: seen = json.load(open(sys.argv[2]))
+except Exception: seen = {}
+now, out = time.time(), {}
+for e in entries:
+    if e["state"] not in ("setup_retry", "setup_error", "migration_error"):
+        continue
+    name = e.get("title") or e["domain"]
+    first, told = seen.get(e["entry_id"], [now, False])
+    if not told and now - first > 30 * 60:
+        why = (e.get("reason") or e["state"])[:120]
+        msg = f"{name} hasn't worked for {int((now - first) // 60)} minutes: {why}"
+        print(msg)
+        urllib.request.urlopen(urllib.request.Request(f"{base}/events/home_notify", method="POST", headers=h, data=json.dumps(
+            {"title": "Home Assistant", "tag": f"stuck-{e['domain']}", "message": msg}).encode()), timeout=10).close()
+        told = True
+    out[e["entry_id"]] = [first, told]
+json.dump(out, open(sys.argv[2], "w"))
+PY
   exit 0
 fi
 
