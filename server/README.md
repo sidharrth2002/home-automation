@@ -205,6 +205,15 @@ with `journalctl -b -1 | tail -50`. Never `du` the whole of data/ on the server:
 
 Written after an evening of going in circles (2026-11-30), so the next time starts at the answer.
 
+### "The lights work, but calendars / Spotify / weather in Home Assistant are unavailable"
+
+Home Assistant can't reach the internet while the server can. Seen 2026-12-05 to -15: after a power cut it started
+before Wi-Fi had an address and kept an empty DNS config (`docker exec homeassistant cat /etc/resolv.conf` shows
+no `nameserver`). `server/selfcheck` now repairs that within 2 minutes; by hand: copy `/etc/resolv.conf` over the
+file `docker inspect -f '{{.ResolvConfPath}}' homeassistant` names, then `docker restart homeassistant`. It also
+puts the server's name back when avahi has renamed it `homeserver-2.local` after a Wi-Fi blip (the Mac's `bin/ha`
+then says "nodename nor servname provided").
+
 ### "The Mac (or phone) can't reach the server, but the home works"
 
 The giveaway: lights, scenes, the Hub through the public address and the alerts all work, because they're started

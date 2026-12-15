@@ -9,6 +9,29 @@ DIR="$(cd "$(dirname "$0")/.." && pwd)"
 STATE=/var/lib/home-selfcheck
 mkdir -p "$STATE"
 log() { echo "selfcheck: $*" | systemd-cat -t home-selfcheck -p warning; }
+
+# Two ways a boot or a Wi-Fi drop leaves the house half-working while everything still looks "up":
+# 1. A host-network container started before Wi-Fi had an address copies an empty resolv.conf and keeps it: Home
+#    Assistant then reaches nothing online (calendars, Spotify, weather) for as long as it runs (2026-12-05 to -15).
+#    Give it the host's and restart it (HA's web client reads the nameservers once, at startup).
+if grep -q '^nameserver' /etc/resolv.conf; then
+  for c in $(docker ps --filter network=host --format '{{.Names}}' 2>/dev/null); do
+    f=$(docker inspect -f '{{.ResolvConfPath}}' "$c" 2>/dev/null)
+    if [[ -f $f ]] && ! grep -q '^nameserver' "$f"; then
+      log "$c has no DNS servers: giving it the host's and restarting it"
+      cp /etc/resolv.conf "$f" && docker restart "$c" >/dev/null 2>&1
+    fi
+  done
+fi
+# 2. After a Wi-Fi reconnect avahi can hear its own name echoed back, call it a conflict, become <host>-2.local and
+#    stay that way; the Mac's tools (bin/ha, music_sync, the MCP) look for <host>.local (2026-12-09 to -15).
+want="$(hostname -s).local"
+have=$(busctl call org.freedesktop.Avahi / org.freedesktop.Avahi.Server GetHostNameFqdn 2>/dev/null | cut -d'"' -f2)
+if [[ -n $have && $have != "$want" ]]; then
+  log "mDNS name is $have, not $want: restarting avahi"
+  systemctl restart avahi-daemon
+fi
+
 up_s=$(cut -d. -f1 /proc/uptime)
 ((up_s < 1200)) && { echo 0 > "$STATE/fails"; exit 0; }  # still starting up
 

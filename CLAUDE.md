@@ -484,6 +484,10 @@ find). Testing takes over the TV screen, so ask first.
 - `tv-app/app/src/debug/res/` is a git-ignored overlay for personal resources (the launcher banner with the user's
   photo). The committed banner in `src/main` must stay generic. Personal photos (`*.heic`) are git-ignored and blocked
   by the commit guard.
+- After a power cut the server's host-network containers can start before Wi-Fi has an address and keep an empty
+  resolv.conf, and a Wi-Fi blip can make avahi rename the server `homeserver-2.local`. Both look healthy from inside
+  (lights work) while HA reaches nothing online or the Mac can't find the server. `server/selfcheck` repairs both every
+  2 minutes; when HA's online integrations sit in `setup_retry`, check DNS inside the container first.
 
 ## Live Activities (homeassistant/automations/live_activities.json)
 
