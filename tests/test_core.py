@@ -464,6 +464,41 @@ def test_jobs(tmp: Path):
     print("jobs OK")
 
 
+def test_quotes(tmp: Path):
+    db = DB(tmp / "quotes.db")
+    api = TestClient(create_app(db, ADMIN))
+    admin = {"Authorization": f"Bearer {ADMIN}"}
+    assert expect(200, api.get("/v1/quotes", headers=admin)) == {"quotes": []}
+    got = expect(200, api.put("/v1/quotes", headers=admin, json={"quotes": [
+        {"text": "  Soup is just wet salad. ", "by": "A Friend"}, {"text": "No author."}]}))["quotes"]
+    assert got == [{"text": "Soup is just wet salad.", "by": "A Friend"}, {"text": "No author.", "by": ""}]
+    assert expect(200, api.get("/v1/quotes", headers=admin))["quotes"] == got
+    expect(422, api.put("/v1/quotes", headers=admin, json={"quotes": [{"text": ""}]}))
+    expect(422, api.put("/v1/quotes", headers=admin, json={"quotes": [{"text": "x" * 301}]}))
+    other = {"Authorization": f"Bearer {db.add_principal('notes', ['doc/notes/*'])}"}
+    expect(403, api.put("/v1/quotes", headers=other, json={"quotes": []}))
+    assert expect(200, api.get("/v1/quotes", headers=other))["quotes"] == got  # every token reads
+
+    # mirrored to Home Assistant as the screensavers read it, and again when it changes
+    posted = []
+    pub = Publisher(db, post=lambda e, s, a: posted.append((e, s, a)))
+    pub.dirty = {"quotes"}
+    threading.Thread(target=pub.run, daemon=True).start()
+    threading.Thread(target=pub.follow, daemon=True).start()
+    deadline = time.monotonic() + 5
+    while not posted and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert posted[-1] == ("sensor.screensaver_quotes", 2, {"friendly_name": "Screensaver quotes",
+        "icon": "mdi:format-quote-close", "quotes": [["Soup is just wet salad.", "A Friend"], ["No author.", ""]]})
+    time.sleep(0.3)
+    expect(200, api.put("/v1/quotes", headers=admin, json={"quotes": []}))  # back to the built-in ones
+    deadline = time.monotonic() + 5
+    while posted[-1][1] != 0 and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert posted[-1][1] == 0 and posted[-1][2]["quotes"] == []
+    print("quotes OK")
+
+
 def main():
     test_validate()
     test_telemetry_off()
@@ -477,6 +512,7 @@ def main():
         test_jobs(tmp)
         test_live(tmp)
         test_media(tmp)
+        test_quotes(tmp)
 
 
 if __name__ == "__main__":

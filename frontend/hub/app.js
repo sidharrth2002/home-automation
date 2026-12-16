@@ -1021,8 +1021,8 @@ function startPhotos() {
 }
 
 // A quote on the screensaver, a different one every ten minutes. The household's own list wins when there is one:
-// sensor.screensaver_quotes {quotes: [[text, who], ...]}, a core live entity (private, so friends' in-jokes stay out
-// of this public repo; set it with core.client.report). QUOTES is the fallback, and what demo mode shows: only
+// sensor.screensaver_quotes {quotes: [[text, who], ...]}, mirrored from the core's /v1/quotes (private, so friends'
+// in-jokes stay out of this public repo). QUOTES is the fallback, and what demo mode shows: only
 // well-sourced attributions. Shuffled, so none comes back until all have been shown.
 const OWN_QUOTES = "sensor.screensaver_quotes";
 const QUOTES = [

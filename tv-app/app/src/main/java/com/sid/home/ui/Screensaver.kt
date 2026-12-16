@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,7 +37,7 @@ import java.time.format.DateTimeFormatter
  * The screensaver, on demand (Home's Screensaver tile): your photos full screen, cross-fading slowly, with the time,
  * what's playing and the lights. Any button closes it. Works with the Mac off (only photos already on the TV).
  * Android won't start the system screensaver for an app on this TV (SystemUI's Somnambulator quietly declines), so
- * this is the same thing, drawn by the app.
+ * this is the same thing, drawn by the app. Under the time, the household's own quote of the moment (Comfort.kt).
  */
 @Composable
 fun Screensaver(ctx: Ctx, colours: List<Color>, connected: Boolean, onClose: () -> Unit) {
@@ -62,6 +63,14 @@ fun Screensaver(ctx: Ctx, colours: List<Color>, connected: Boolean, onClose: () 
                 Text(now.format(DateTimeFormatter.ofPattern("EEEE d MMMM")), style = Hub.text(14.sp, Color.White.copy(alpha = .8f)))
                 val playing = ctx.s[Ids.NOW]?.takeIf { it.str("player_state") == "playing" }?.state
                 if (!playing.isNullOrBlank()) Text("♪  $playing", style = Hub.text(12.sp, Color.White.copy(alpha = .7f)), modifier = Modifier.padding(top = 10.dp))
+                // the household's own quotes only (the core's /v1/quotes): the screensaver stays quiet without them
+                if (ownQuotes(ctx).isNotEmpty()) {
+                    val (quote, by) = quoteAt(ctx, now)
+                    Text("\u201C$quote\u201D" + if (by.isNotBlank()) "  \u2014 $by" else "",
+                        style = Hub.text(16.sp, Color.White.copy(alpha = .85f), family = Hub.serif)
+                            .copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic),
+                        maxLines = 2, modifier = Modifier.padding(top = 14.dp).widthIn(max = 720.dp))
+                }
                 Box(Modifier.padding(top = 12.dp)) { StatusLine(ctx) }
             }
         }
