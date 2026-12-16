@@ -945,8 +945,9 @@ section("#tv", () => [TV, TV_AUTO, SYNC, MODE], () => {
 });
 
 // Ambient (screensaver): the time, what's playing, the bulbs, the weather and the next event, slowly drifting
-section("#ambient", () => (AMBIENT ? [NOW, WEATHER, ...LIGHTS.map((l) => l.id), ...calIds()] : []), () => {
+section("#ambient", () => (AMBIENT ? [NOW, WEATHER, OWN_QUOTES, ...LIGHTS.map((l) => l.id), ...calIds()] : []), () => {
   if (!AMBIENT) return "";
+  const quote = currentQuote();
   const playing = at(NOW, "player_state") === "playing";
   const [title, artist] = String(st(NOW) ?? "").split(" — ");
   const art = at(NOW, "entity_picture");
@@ -1019,7 +1020,11 @@ function startPhotos() {
   photoSet = set;
 }
 
-// A quote on the screensaver, a different one every ten minutes. Only well-sourced attributions.
+// A quote on the screensaver, a different one every ten minutes. The household's own list wins when there is one:
+// sensor.screensaver_quotes {quotes: [[text, who], ...]}, a core live entity (private, so friends' in-jokes stay out
+// of this public repo; set it with core.client.report). QUOTES is the fallback, and what demo mode shows: only
+// well-sourced attributions. Shuffled, so none comes back until all have been shown.
+const OWN_QUOTES = "sensor.screensaver_quotes";
 const QUOTES = [
   ["We suffer more often in imagination than in reality.", "Seneca"],
   ["Waste no more time arguing what a good man should be. Be one.", "Marcus Aurelius"],
@@ -1047,8 +1052,19 @@ const QUOTES = [
   ["Talk is cheap. Show me the code.", "Linus Torvalds"],
   ["Make it work, make it right, make it fast.", "Kent Beck"],
 ];
-let quote = QUOTES[Math.floor(Math.random() * QUOTES.length)];
-if (AMBIENT) setInterval(() => { quote = QUOTES[Math.floor(Math.random() * QUOTES.length)]; lastSig["#ambient"] = null; renderAll(); }, 10 * 60_000);
+let quote = null, quoteKey = "", quoteBag = [];
+function currentQuote() {
+  const own = at(OWN_QUOTES, "quotes");
+  const pool = Array.isArray(own) && own.length ? own : QUOTES;
+  const key = JSON.stringify(pool);
+  if (key !== quoteKey) { quoteKey = key; quoteBag = []; quote = null; }  // the list changed: start over from it
+  if (!quote) {
+    if (!quoteBag.length) quoteBag = pool.map((q) => [Math.random(), q]).sort((a, b) => a[0] - b[0]).map(([, q]) => q);
+    quote = quoteBag.pop();
+  }
+  return quote;
+}
+if (AMBIENT) setInterval(() => { quote = null; lastSig["#ambient"] = null; renderAll(); }, 10 * 60_000);
 
 // System health: what's running, what's fresh and what's reachable, at a glance
 const ago = (ms) => { const m = Math.round(ms / 60000); return !Number.isFinite(m) ? "no refresh yet" : m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 2880 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };

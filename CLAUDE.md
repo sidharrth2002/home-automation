@@ -465,8 +465,11 @@ find). Testing takes over the TV screen, so ask first.
 - Hub music card: only shown while there's music (Spotify playing, or sync on in a non-TV mode); otherwise `#music` is
   hidden and `html.no-music` gives the room and scenes the full row (each grid template has a no-music twin). Scene
   tiles never wrap: names ellipsise and narrow tiles drop the subtitle (a container query).
-- The screensaver shows a random quote (a curated list in app.js, `QUOTES`; keep attributions accurate), changed
-  every ten minutes.
+- The screensaver shows a quote, changed every ten minutes, shuffled so none repeats until all have shown. The
+  household's own list wins: `sensor.screensaver_quotes` {quotes: [[text, who], ...]}, a core live entity (private,
+  in core.db and so in the backup; friends' in-jokes never go in this public repo). Set or change it on the server
+  with `core.client.report("sensor.screensaver_quotes", <count>, {"quotes": [...], ...})`. Without it (and in demo
+  mode, so README pictures) the curated `QUOTES` in app.js show; keep their attributions accurate.
 - Hub sections rebuild their HTML whenever an entity they depend on changes. Don't list fast-changing entities (e.g.
   `sensor.music_sync_tempo`, every ~2s during sync) as dependencies of a card with animated parts; update those bits
   in place (as `ambient()` does for the BPM), or animations restart (the progress bar used to redraw from zero).
