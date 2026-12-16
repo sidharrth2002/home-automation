@@ -248,7 +248,7 @@ find). Testing takes over the TV screen, so ask first.
   SystemUI's Somnambulator exists here but declines to dream when an app asks. `am start -n
   com.sid.home/.HomeActivity --es page MUSIC` opens a page (only when the TV isn't in use). (Keep Home calm: the user found saturated tiles and the lamp controls overstimulating; app
   banners rest dimmed and light up on focus, focus zoom is gentle). The Now panel shows what's next, or with nothing
-  left today the photo frame (20 s cross-fade), or with no photos a gentle quote (ui/Comfort.kt, not the Stoic QUOTES); Cards,
+  left today the photo frame (20 s cross-fade), or with no photos a quote (the household's own from the core, else ui/Comfort.kt's gentle ones); Cards,
   Cards2, Money) over ha/Ha.kt (HA websocket + REST calendars, the same feed as the Hub; Demo for --ez demo true).
   One screen per page, no scrolling; the remote's left arrow opens the rail. Icons and quotes are generated from
   app.js (tv-app/hub_sync.py), the demo household from demo.js (tv-app/demo-data): rerun them after changing those.
@@ -465,11 +465,13 @@ find). Testing takes over the TV screen, so ask first.
 - Hub music card: only shown while there's music (Spotify playing, or sync on in a non-TV mode); otherwise `#music` is
   hidden and `html.no-music` gives the room and scenes the full row (each grid template has a no-music twin). Scene
   tiles never wrap: names ellipsise and narrow tiles drop the subtitle (a container query).
-- The screensaver shows a quote, changed every ten minutes, shuffled so none repeats until all have shown. The
-  household's own list wins: `sensor.screensaver_quotes` {quotes: [[text, who], ...]}, a core live entity (private,
-  in core.db and so in the backup; friends' in-jokes never go in this public repo). Set or change it on the server
-  with `core.client.report("sensor.screensaver_quotes", <count>, {"quotes": [...], ...})`. Without it (and in demo
-  mode, so README pictures) the curated `QUOTES` in app.js show; keep their attributions accurate.
+- Screensaver quotes: the household's own list lives in the core (core/quotes.py, document screen/quotes; GET/PUT
+  `/v1/quotes` {quotes: [{text, by}]}, scope doc/screen/quotes; private, in the backup; friends' in-jokes never go in
+  this public repo). The publisher mirrors it to `sensor.screensaver_quotes` {quotes: [[text, by], ...]}. The Hub's
+  screensaver shows one every ten minutes, shuffled; the TV's screensaver (ui/Screensaver.kt) and its home page's
+  quiet panel (Now.kt) use Comfort.kt `quoteAt`, a clock-derived shuffle so both agree. With an empty list the Hub
+  falls back to `QUOTES` in app.js (and demo mode, so README pictures, always uses them; keep attributions
+  accurate), the TV home page to COMFORT, and the TV screensaver shows none.
 - Hub sections rebuild their HTML whenever an entity they depend on changes. Don't list fast-changing entities (e.g.
   `sensor.music_sync_tempo`, every ~2s during sync) as dependencies of a card with animated parts; update those bits
   in place (as `ambient()` does for the BPM), or animations restart (the progress bar used to redraw from zero).

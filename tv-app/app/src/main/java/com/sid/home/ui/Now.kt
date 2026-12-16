@@ -56,14 +56,14 @@ fun NowPanel(ctx: Ctx, events: List<JsonObject>, modifier: Modifier = Modifier, 
 @Composable
 private fun NowText(ctx: Ctx, next: JsonObject?, now: LocalDateTime) {
     if (next == null) {
-        // nothing left today: a quote instead, the same one all day (calm: it doesn't keep changing)
-        val (quote, author) = COMFORT[java.time.LocalDate.now().dayOfYear % COMFORT.size]
+        // nothing left today: a quote instead (the household's own, every ten minutes; else a gentle one all day)
+        val (quote, author) = quoteAt(ctx, now)
         Kicker("For today")
         Spacer(Modifier.height(10.dp))
         Text("\u201C$quote\u201D", style = Hub.text(24.sp, family = Hub.serif).copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
             lineHeight = 30.sp), maxLines = 4, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(8.dp))
-        Text(author.uppercase(), style = Hub.kicker)
+        if (author.isNotBlank()) Text(author.uppercase(), style = Hub.kicker)
     } else {
         Kicker("Next")
         Spacer(Modifier.height(6.dp))

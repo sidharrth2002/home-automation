@@ -2,7 +2,7 @@
 Claude session, a script) can read exactly what each call takes.
 
 Every route but /v1/health needs "Authorization: Bearer <token>". Every token reads everything; writes are limited
-to its scopes ("doc/<collection>/<key>", "portfolio/<source>", "price/<instrument>", "live/<entity>", "media/<source>", or "*"). Document writes take
+to its scopes ("doc/<collection>/<key>" (the quotes: "doc/screen/quotes"), "portfolio/<source>", "price/<instrument>", "live/<entity>", "media/<source>", or "*"). Document writes take
 "If-Match: <version>" and fail with 409 if the document has moved on.
 """
 import logging
@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
-from . import finance, live, media, portfolio, tasks
+from . import finance, live, media, portfolio, quotes, tasks
 from .db import DB, Conflict, Forbidden, NotFound, Principal
 
 log = logging.getLogger("core.server")
@@ -114,6 +114,15 @@ class Shown(BaseModel):
     ids: list[str] = Field(max_length=500)
 
 
+class Quote(BaseModel):
+    text: str = Field(min_length=1, max_length=300)
+    by: str = Field("", max_length=60, description="who said it")
+
+
+class Quotes(BaseModel):
+    quotes: list[Quote] = Field(max_length=500, description="an empty list brings back the built-in ones")
+
+
 WORKSPACES = Path(__file__).resolve().parent.parent / "data" / "tasks"  # the worker's (core/worker.py)
 
 
@@ -194,6 +203,16 @@ def create_app(db: DB, admin_token: str, health=lambda: {}, on_live=lambda entit
         p.check(f"doc/{collection}/{key}")
         db.delete_doc(collection, key, p.name, _version(if_match))
         return {"deleted": f"{collection}/{key}"}
+
+    # -- the screensaver's quotes (core/quotes.py) -----------------------------------
+    @app.get("/v1/quotes", tags=["screen"], summary="The screensaver's own quotes (the Hub and the TV show them)")
+    def get_quotes(p: Principal = Depends(who)):
+        return {"quotes": quotes.get(db)}
+
+    @app.put("/v1/quotes", tags=["screen"], summary="Replace the screensaver's quotes; [] means the built-in ones")
+    def put_quotes(body: Quotes, p: Principal = Depends(who)):
+        p.check(f"doc/{quotes.COLLECTION}/{quotes.KEY}")
+        return {"quotes": quotes.put(db, [q.model_dump() for q in body.quotes], p.name)}
 
     # -- portfolio -----------------------------------------------------------------
     @app.get("/v1/portfolio", tags=["portfolio"], summary="Every source now, plus the merged summary")

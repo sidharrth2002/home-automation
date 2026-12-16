@@ -14,7 +14,7 @@ import urllib.error
 import urllib.request
 from datetime import date
 
-from . import exposure, finance, live, portfolio, tasks
+from . import exposure, finance, live, portfolio, quotes, tasks
 from .db import DB, NotFound
 from common.env import ha_http
 
@@ -65,7 +65,12 @@ def publish_live(db: DB, entity: str, post=post_state):
     post(entity, state, row["attributes"])
 
 
-PUBLISHERS = {"investments": publish_investments, "tasks": publish_tasks}
+def publish_quotes(db: DB, post=post_state):
+    q = quotes.get(db)
+    post(quotes.ENTITY, len(q), quotes.attributes(q))
+
+
+PUBLISHERS = {"investments": publish_investments, "tasks": publish_tasks, "quotes": publish_quotes}
 TRIGGERS = {"portfolio": "investments", "price": "investments", "task": "tasks"}  # audit entity -> publisher
 LIVE = "live:"  # the dirty mark for one live entity is LIVE + its id
 
@@ -129,6 +134,9 @@ class Publisher:
                 seq = c["seq"]
                 if c["entity"] == "doc" and c["key"].startswith("fund_exposure/"):  # a fund's breakdown
                     self.dirty.add("investments")
+                    self.wake.set()
+                elif c["entity"] == "doc" and c["key"] == f"{quotes.COLLECTION}/{quotes.KEY}":
+                    self.dirty.add("quotes")
                     self.wake.set()
                 elif c["entity"] in TRIGGERS:
                     self.dirty.add(TRIGGERS[c["entity"]])

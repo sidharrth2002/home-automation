@@ -63,6 +63,13 @@ prize checks, the user's NS&I holder number (theirs, from the NS&I app or a priz
 `state/finance/premium_bonds_holder` as `{"holder": "..."}`: the home system then checks NS&I's public prize
 checker straight away and after every monthly draw, and shows results on the Hub. Only store a number the user gave.
 
+## Screensaver quotes
+
+The quotes on the Hub's screensaver and the TV (screensaver and home page) are the household's own list, at
+`quotes`: `{"quotes": [{"text": "...", "by": "..."}]}`. PUT replaces the whole list, so to add one: get, append, put.
+Keep the user's wording exactly (typos are often the joke). `{"quotes": []}` brings back the built-in ones. They're
+private (this repo is public): never copy them into code or commits.
+
 ## Before writing
 
 Show the user what you're about to change (old vs new figures), then write, then confirm with a `get`. Every write
