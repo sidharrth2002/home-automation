@@ -13,7 +13,8 @@ app and the phone call):
   the level put back at the end
 
 It reports sensor.sleep_timer (on/off; ends_at, minutes, playlist, image) and sensor.spotify_playlists (your
-playlists for the pickers) through core. A running timer survives a restart of this service (data/sleep.json).
+playlists for the pickers; checked every minute, so one added in Spotify shows within a minute) through core. A
+running timer survives a restart of this service (data/sleep.json).
 Run by ./home up.
 """
 import asyncio
@@ -46,7 +47,8 @@ ROOM_LIGHTS = ["light.wiz_rgbw_tunable_624d4e", "light.wiz_rgbw_tunable_4b472c",
 FADE_S = 600  # the music fades out over the last 10 minutes
 TICK_S = 15
 TV_BACKUP_MIN = 2  # the TV's own timer runs this much longer than ours
-PLAYLISTS_EVERY_S = 1800
+PLAYLISTS_EVERY_S = 1800  # a full re-read at least this often
+PLAYLISTS_CHECK_S = 60  # one request: has the list changed? (Spotify can't tell us; a new one shows within a minute)
 DEVICE_WAIT_S = 60
 TV_WAKE_S = 15  # seconds for the TV to report "on" before "on" is sent again
 
@@ -360,11 +362,19 @@ async def main():
     sleeper.resume()
 
     async def background():
-        last = 0.0
+        last = checked = 0.0
+        seen = None
         while True:
-            if time.time() - last > PLAYLISTS_EVERY_S:
-                await refresh_playlists(playlists)
-                last = time.time()
+            if time.time() - checked > PLAYLISTS_CHECK_S:
+                checked = time.time()
+                try:
+                    now = await asyncio.to_thread(spotify.playlists_fingerprint)
+                except OSError as e:
+                    now = None
+                    log.debug("couldn't check the Spotify playlists: %s", e)
+                if (now is not None and now != seen) or time.time() - last > PLAYLISTS_EVERY_S:
+                    await refresh_playlists(playlists)
+                    last, seen = time.time(), now if now is not None else seen
             try:
                 await sleeper.tick()
             except Exception:
