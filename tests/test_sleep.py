@@ -260,8 +260,29 @@ def test_playlists_fingerprint():
     print("playlists fingerprint OK")
 
 
+
+def test_non_json_reply():
+    """Spotify's player commands can succeed with a body that isn't JSON: that's a success, not a crash at the end."""
+    import io
+    import urllib.request
+    from sleep import spotify
+
+    class Reply(io.BytesIO):
+        def __enter__(self): return self
+        def __exit__(self, *a): pass
+    real_open, real_token = urllib.request.urlopen, spotify.token
+    spotify.token = lambda: "t"
+    try:
+        for body, want in ((b"abc123", None), (b"", None), (b"  ", None), (b'{"a": 1}', {"a": 1})):
+            urllib.request.urlopen = lambda *a, body=body, **k: Reply(body)
+            assert spotify.call("PUT", "/me/player/pause") == want, body
+    finally:
+        urllib.request.urlopen, spotify.token = real_open, real_token
+    print("non-JSON reply OK")
+
 if __name__ == "__main__":
     run()
     race()
     flaky_tv()
     test_playlists_fingerprint()
+    test_non_json_reply()

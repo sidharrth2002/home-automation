@@ -150,7 +150,10 @@ def call(method: str, path: str, body=None, query: dict | None = None):
     try:
         with urllib.request.urlopen(req, timeout=15) as r:
             raw = r.read()
-            return json.loads(raw) if raw else None
+        try:
+            return json.loads(raw) if raw.strip() else None
+        except ValueError:  # player commands (pause, play, volume) succeed with a body that isn't JSON: nothing to read
+            return None
     except urllib.error.HTTPError as e:
         try:
             msg = json.loads(e.read()).get("error", {}).get("message", e.reason)

@@ -369,7 +369,7 @@ async def main():
                 checked = time.time()
                 try:
                     now = await asyncio.to_thread(spotify.playlists_fingerprint)
-                except OSError as e:
+                except Exception as e:  # anything: this loop also runs the sleep timer, so it must never die here
                     now = None
                     log.debug("couldn't check the Spotify playlists: %s", e)
                 if (now is not None and now != seen) or time.time() - last > PLAYLISTS_EVERY_S:
