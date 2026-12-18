@@ -242,7 +242,26 @@ def flaky_tv():
     print("sleep timer flaky TV OK")
 
 
+
+def test_playlists_fingerprint():
+    """The minute check: a playlist added to the library (top of the first page) or changed changes the fingerprint."""
+    from sleep import spotify
+    pages = [{"total": 2, "items": [{"id": "a", "snapshot_id": "1"}, {"id": "b", "snapshot_id": "1"}]},
+             {"total": 2, "items": [{"id": "a", "snapshot_id": "1"}, {"id": "b", "snapshot_id": "1"}]},
+             {"total": 3, "items": [{"id": "c", "snapshot_id": "1"}, {"id": "a", "snapshot_id": "1"}, {"id": "b", "snapshot_id": "1"}]},
+             {"total": 3, "items": [{"id": "c", "snapshot_id": "2"}, {"id": "a", "snapshot_id": "1"}, None]}]
+    real = spotify.call
+    spotify.call = lambda *a, **k: pages.pop(0)
+    try:
+        f = [spotify.playlists_fingerprint() for _ in range(4)]
+    finally:
+        spotify.call = real
+    assert f[0] == f[1] and f[1] != f[2] and f[2] != f[3], f
+    print("playlists fingerprint OK")
+
+
 if __name__ == "__main__":
     run()
     race()
     flaky_tv()
+    test_playlists_fingerprint()

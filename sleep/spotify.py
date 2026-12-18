@@ -190,6 +190,13 @@ def playlists() -> list[dict]:
             return out
 
 
+def playlists_fingerprint() -> tuple:
+    """One cheap request that changes whenever the list does: Spotify puts a playlist just added to the library at the
+    top of /me/playlists, and the total and each one's snapshot_id cover removals, renames and new covers."""
+    page = call("GET", "/me/playlists", query={"limit": 50}) or {}
+    return page.get("total"), tuple((p.get("id"), p.get("snapshot_id")) for p in page.get("items") or [] if p)
+
+
 def tv_device() -> dict | None:
     """The TV as a Spotify Connect device: SPOTIFY_TV_DEVICE by name if set, else the one of type TV."""
     devices = (call("GET", "/me/player/devices") or {}).get("devices", [])
