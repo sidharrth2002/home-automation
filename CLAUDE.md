@@ -496,6 +496,9 @@ find). Testing takes over the TV screen, so ask first.
   speakers played nothing (2026-12-19). Netflix reads it at start, so a fix needs Netflix force-stopped. SurroundGuard.kt
   (in the Home button process) puts it back to 0 whenever it turns on with no HDMI ARC/eARC, Bluetooth, USB or wired
   output connected; deploy grants WRITE_SECURE_SETTINGS. `adb logcat -s SurroundGuard` shows when it acted.
+  That alone didn't bring the sound back that day: Netflix still sent 6-channel PCM to the speaker (which may be
+  normal here), turning music sync's capture off didn't help either, and a TV restart (`adb reboot`) did. So: if the
+  setting is already 0, restart the TV next (wireless debugging gets a new port after a restart: adb.sh finds it).
 - After a power cut the server's host-network containers can start before Wi-Fi has an address and keep an empty
   resolv.conf, and a Wi-Fi blip can make avahi rename the server `homeserver-2.local`. Both look healthy from inside
   (lights work) while HA reaches nothing online or the Mac can't find the server. `server/selfcheck` repairs both every
