@@ -32,7 +32,9 @@ object AdbKeeper {
     }
 
     private fun keep(c: Context) {
-        if (Settings.Global.getInt(c.contentResolver, Settings.Global.ADB_ENABLED, 0) != 1) return // developer options off: leave it
+        // developer options off: leave it. (Not ADB_ENABLED: that's USB debugging, off on this TV, which made this a
+        // no-op the first time.)
+        if (Settings.Global.getInt(c.contentResolver, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) != 1) return
         if (Settings.Global.getInt(c.contentResolver, KEY, 0) == 1) return
         try {
             Settings.Global.putInt(c.contentResolver, KEY, 1)
