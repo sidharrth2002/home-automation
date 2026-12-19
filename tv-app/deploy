@@ -36,7 +36,7 @@ had_home=$("$ADB" -s "$SERIAL" shell settings get secure enabled_accessibility_s
 "$ADB" -s "$SERIAL" shell pm grant com.sid.home android.permission.RECORD_AUDIO || true
 # music sync hears the TV's own sound through a screen-capture grant (TvMic.kt): pre-approved, so no prompt
 "$ADB" -s "$SERIAL" shell appops set com.sid.home PROJECT_MEDIA allow || true
-# SurroundGuard.kt keeps Netflix's sound on the speakers: it writes one global setting
+# SurroundGuard.kt (Netflix's sound on the speakers) and AdbKeeper.kt (wireless debugging stays on) write global settings
 "$ADB" -s "$SERIAL" shell pm grant com.sid.home android.permission.WRITE_SECURE_SETTINGS || true
 # compile it ahead of time now: an adb install leaves it at "verify" (interpreted, JIT-compiled again in every fresh
 # process, and this TV kills it often for memory) until the TV's idle-time dexopt gets round to it, maybe days later

@@ -12,7 +12,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <!-- the sleep timer holds the TV awake while it runs (SleepConductor): its inactivity timeout cut the music short -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <!-- SurroundGuard: turns Netflix's phantom "external surround" back off; granted by tv-app/deploy over adb -->
+    <!-- SurroundGuard (Netflix's phantom "external surround" back off) and AdbKeeper (wireless debugging stays on):
+         granted by tv-app/deploy over adb -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
