@@ -503,6 +503,10 @@ find). Testing takes over the TV screen, so ask first.
   (TvMic's MediaProjection + REMOTE_SUBMIX) was held while those apps opened their surround audio. TvMic now lets the
   capture go whenever the TV's app (HA's app_id) isn't in CAPTURE_OK (Spotify, YouTube, YouTube Music, the Hub, the
   launchers); the mic carries on. TV bias lighting turns music sync on with the TV, so this matters every evening.
+- Wireless debugging: Android turns it off after a restart (and on some Wi-Fi changes), and then nothing can be
+  installed. AdbKeeper.kt (Home button process) sets the global `adb_wifi_enabled` back to 1 whenever it reads 0
+  (on change, and every 5 min), only while developer options are on; uses the same WRITE_SECURE_SETTINGS grant as
+  SurroundGuard. Only paired devices can connect.
 - After a power cut the server's host-network containers can start before Wi-Fi has an address and keep an empty
   resolv.conf, and a Wi-Fi blip can make avahi rename the server `homeserver-2.local`. Both look healthy from inside
   (lights work) while HA reaches nothing online or the Mac can't find the server. `server/selfcheck` repairs both every
