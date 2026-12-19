@@ -78,6 +78,14 @@ def run():
             raise AssertionError("a path got through")
         except ValueError:
             pass
+    # a removed container (a finished job, docker run --rm): followed once, then left alone, and its error not shown
+    import asyncio
+    import time as _t
+    feed, runs = Feed(), []
+    gone = ["sh", "-c", "echo x >> /dev/null; echo 'Error response from daemon: No such container: job-1'"]
+    started = _t.monotonic()
+    asyncio.run(asyncio.wait_for(hw.follow_command(feed, "job-1", gone), 5))  # returns: no 10 s retry loop
+    assert _t.monotonic() - started < 3 and not feed.take(), "a gone container ends quietly"
     print("hostwatch ok")
 
 

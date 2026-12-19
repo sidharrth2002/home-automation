@@ -505,7 +505,12 @@ find). Testing takes over the TV screen, so ask first.
   2 minutes, and sends a home_notify when any config entry stays in setup_retry/setup_error for 30 minutes (once per
   spell; state in /var/lib/home-selfcheck/stuck.json). Docker's boot guard (server/setup's wait-for-dns drop-in) waits
   for `getent hosts` to succeed: a nameserver line in resolv.conf at boot is the last session's, which dhcpcd wipes.
-  When HA's online integrations sit in `setup_retry`, check DNS inside the container first.
+  When HA's online integrations sit in `setup_retry`, check DNS inside the container first. Containers on Docker's
+  own networks fall back to the host's loopback instead ("Used default nameservers" in their resolv.conf): the
+  self-check restarts those.
+- hostwatch follows every running container's `docker logs -f`; a finished job's container (`docker run --rm`) is
+  then gone, and follow_command stops on "No such container" instead of retrying every 10 s forever (that was ~20
+  failing docker commands a second and a flood of lines in the Server tab, 2026-12).
 
 ## Live Activities (homeassistant/automations/live_activities.json)
 

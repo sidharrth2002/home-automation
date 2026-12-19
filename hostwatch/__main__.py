@@ -186,18 +186,29 @@ async def follow_files(feed: Feed):
         await asyncio.sleep(0.5)
 
 
+GONE = "No such container"  # docker logs, for a container that has been removed (a finished job: docker run --rm)
+
+
 async def follow_command(feed: Feed, source, argv: list[str], parse=None):
-    """A command that prints lines forever (docker logs -f, journalctl -f); restarted if it stops."""
+    """A command that prints lines forever (docker logs -f, journalctl -f); restarted if it stops, unless what it
+    follows is gone for good (a removed container: retrying that every 10 s, for every job the server ever ran, was
+    ~20 failing docker commands a second and a flood of "No such container" lines, 2026-12)."""
     while True:
         try:
             proc = await asyncio.create_subprocess_exec(*argv, stdout=asyncio.subprocess.PIPE,
                                                         stderr=asyncio.subprocess.STDOUT)
+            gone = False
             async for raw in proc.stdout:
                 text = raw.decode("utf-8", "replace")
+                if GONE in text:
+                    gone = True
+                    continue
                 line = parse(text) if parse else make_line(source, text)
                 if line:
                     feed.add(line)
             await proc.wait()
+            if gone:
+                return
         except OSError as e:
             log.debug("%s: %s", argv[0], e)
             return
@@ -229,7 +240,10 @@ async def follow_docker(feed: Feed):
             proc = await asyncio.create_subprocess_exec("docker", "ps", "--format", "{{.Names}}",
                                                         stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
             out, _ = await proc.communicate()
-            for name in out.decode().split():
+            running = set(out.decode().split())
+            for name in [n for n, t in following.items() if t.done() and n not in running]:
+                del following[name]  # a finished job's container: forget it
+            for name in running:
                 if name not in following or following[name].done():
                     tail = str(SEED) if first else "0"
                     following[name] = asyncio.create_task(follow_command(
