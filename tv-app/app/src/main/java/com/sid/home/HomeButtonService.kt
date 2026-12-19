@@ -52,6 +52,7 @@ object HomeRedirect {
 class HomeButtonService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
+        SurroundGuard.start(this) // Netflix's sound stays on the speakers (no phantom surround system)
         SleepConductor.start(this) // the sleep timer's Spotify and night screen: this process may open activities
     }
 

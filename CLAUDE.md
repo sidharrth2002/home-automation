@@ -491,6 +491,11 @@ find). Testing takes over the TV screen, so ask first.
 - `tv-app/app/src/debug/res/` is a git-ignored overlay for personal resources (the launcher banner with the user's
   photo). The committed banner in `src/main` must stay generic. Personal photos (`*.heic`) are git-ignored and blocked
   by the commit guard.
+- Netflix silent, everything else fine: the global setting `nrdp_external_surround_sound_enabled` was 1 with no
+  sound system connected, so Netflix sent Dolby 5.1 straight out (a DIRECT output thread, channel mask 0x3f) and the
+  speakers played nothing (2026-12-19). Netflix reads it at start, so a fix needs Netflix force-stopped. SurroundGuard.kt
+  (in the Home button process) puts it back to 0 whenever it turns on with no HDMI ARC/eARC, Bluetooth, USB or wired
+  output connected; deploy grants WRITE_SECURE_SETTINGS. `adb logcat -s SurroundGuard` shows when it acted.
 - After a power cut the server's host-network containers can start before Wi-Fi has an address and keep an empty
   resolv.conf, and a Wi-Fi blip can make avahi rename the server `homeserver-2.local`. Both look healthy from inside
   (lights work) while HA reaches nothing online or the Mac can't find the server. `server/selfcheck` repairs both every
