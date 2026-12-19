@@ -213,6 +213,9 @@ no `nameserver`): Docker's boot guard (server/setup) passed on the last session'
 moment later. Now Docker waits for a name to actually resolve, `server/selfcheck` repairs an empty one within 2
 minutes, and any integration stuck retrying for 30 minutes sends a notification to the phone. By hand: copy `/etc/resolv.conf` over the
 file `docker inspect -f '{{.ResolvConfPath}}' homeassistant` names, then `docker restart homeassistant`. It also
+restarts any container on Docker's own networks (Whisper, Piper, telemetry, qBittorrent) whose DNS fell back to
+the host's loopback (its resolv.conf says "Used default nameservers", `ExtServers: [host(127.0.0.1) ...]`; dockerd
+then logs "failed to query external DNS server" twice a second, as it did 2026-12-05 to -19). It also
 puts the server's name back when avahi has renamed it `homeserver-2.local` after a Wi-Fi blip (the Mac's `bin/ha`
 then says "nodename nor servname provided").
 

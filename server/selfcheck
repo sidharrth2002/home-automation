@@ -24,6 +24,19 @@ if grep -q '^nameserver' /etc/resolv.conf; then
     fi
   done
 fi
+#    The other containers (Docker's own networks) have the same trap one level down: started with no DNS servers on
+#    the host, Docker falls back to the host's loopback, which nothing answers ("Used default nameservers",
+#    ExtServers: host(127.0.0.1)): no DNS for them (Whisper, Piper, telemetry, qBittorrent) and dockerd logging two
+#    errors a second, 2026-12-05 to -19. A restart makes Docker read the host's servers again.
+if grep -q '^nameserver' /etc/resolv.conf; then
+  for c in $(docker ps --format '{{.Names}}' 2>/dev/null); do
+    f=$(docker inspect -f '{{.ResolvConfPath}}' "$c" 2>/dev/null)
+    if [[ -f $f ]] && grep -q '^# Used default nameservers' "$f" && grep -q 'ExtServers: \[host(127\.0\.0\.1)' "$f"; then
+      log "$c has Docker's fallback DNS (the host's loopback): restarting it"
+      docker restart "$c" >/dev/null 2>&1
+    fi
+  done
+fi
 # 2. After a Wi-Fi reconnect avahi can hear its own name echoed back, call it a conflict, become <host>-2.local and
 #    stay that way; the Mac's tools (bin/ha, music_sync, the MCP) look for <host>.local (2026-12-09 to -15).
 want="$(hostname -s).local"
