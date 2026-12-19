@@ -499,6 +499,10 @@ find). Testing takes over the TV screen, so ask first.
   That alone didn't bring the sound back that day: Netflix still sent 6-channel PCM to the speaker (which may be
   normal here), turning music sync's capture off didn't help either, and a TV restart (`adb reboot`) did. So: if the
   setting is already 0, restart the TV next (wireless debugging gets a new port after a restart: adb.sh finds it).
+  The real cause (found when Prime Video then failed with "Cannot create AudioTrack"): music sync's playback capture
+  (TvMic's MediaProjection + REMOTE_SUBMIX) was held while those apps opened their surround audio. TvMic now lets the
+  capture go whenever the TV's app (HA's app_id) isn't in CAPTURE_OK (Spotify, YouTube, YouTube Music, the Hub, the
+  launchers); the mic carries on. TV bias lighting turns music sync on with the TV, so this matters every evening.
 - After a power cut the server's host-network containers can start before Wi-Fi has an address and keep an empty
   resolv.conf, and a Wi-Fi blip can make avahi rename the server `homeserver-2.local`. Both look healthy from inside
   (lights work) while HA reaches nothing online or the Mac can't find the server. `server/selfcheck` repairs both every

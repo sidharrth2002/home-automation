@@ -43,6 +43,8 @@ import kotlin.math.sqrt
  *  - "m", the TV's far-field microphone: every app, Netflix too (copy-protected apps are silent to playback
  *    capture), quieter; the server rides its gain.
  * The TV's own sound wins whenever it has had something in the last PREFER_MS; otherwise the microphone.
+ * The TV's own sound is only held under CAPTURE_OK (Spotify, YouTube, the Hub, the home screen): under anything else
+ * (Netflix, Prime Video...) it's let go at once, because holding it broke their audio; the microphone carries on.
  *
  * Smooth over Wi-Fi by never letting a delay build: 20 ms frames (source byte, 16-bit sample count, PCM), sent at
  * once (no Nagle), at most QUEUE_MAX waiting (the oldest dropped after a stall, so the lights come back live rather
@@ -65,6 +67,12 @@ object TvMic {
     /** Up front when it's fine to flash the invisible capture activity: only the Hub or the home screen, never an app
      *  you've just opened (it took the remote's focus from Spotify once). The grant then lasts the whole session. */
     private val CAPTURE_FRONT = setOf("com.sid.home", "com.google.android.apps.tv.launcherx", "com.google.android.tvlauncher")
+    /** The only apps the TV's own sound is captured under. On this TV, holding a playback capture while Netflix or
+     *  Prime Video starts its (surround) audio breaks that audio: Netflix played silent, Prime failed with "Cannot
+     *  create AudioTrack" (2026-12-19). Those apps refuse to be captured anyway, so under anything not listed here the
+     *  capture is let go and the light show follows the TV's microphone. */
+    private val CAPTURE_OK = CAPTURE_FRONT + setOf(
+        "com.spotify.tv.android", "com.google.android.youtube.tv", "com.google.android.youtube.tvmusic")
 
     @Volatile private var on = false
     @Volatile private var lastPlaybackSound = 0L
@@ -78,6 +86,7 @@ object TvMic {
         scope.launch {
             home.entities.map { (it[SWITCH]?.state == "on") to it[TV]?.str("app_id") }.distinctUntilChanged().collect { (want, front) ->
                 if (want) start() else stop(c)
+                if (want && front !in CAPTURE_OK) release(c, front)
                 if (want && projection == null && front in CAPTURE_FRONT && System.currentTimeMillis() - askedAt > ASK_EVERY_MS) {
                     askedAt = System.currentTimeMillis()
                     runCatching { c.startActivity(Intent(c, CaptureGrant::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
@@ -102,6 +111,14 @@ object TvMic {
         detach()
         c.stopService(Intent(c, CaptureService::class.java))
         Log.i(TAG, "music sync off: stopped listening")
+    }
+
+    /** Let go of the TV's own sound (an app came to the front that it would break): the microphone carries on. */
+    @Synchronized private fun release(c: Context, front: String?) {
+        if (projection == null) return
+        detach()
+        c.stopService(Intent(c, CaptureService::class.java))
+        Log.i(TAG, "$front in front: let go of the TV's own sound (the microphone carries on)")
     }
 
     /** The grant came through (CaptureService): record the TV's own sound too. */
