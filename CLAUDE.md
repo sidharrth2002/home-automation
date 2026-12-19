@@ -505,7 +505,8 @@ find). Testing takes over the TV screen, so ask first.
   launchers); the mic carries on. TV bias lighting turns music sync on with the TV, so this matters every evening.
 - Wireless debugging: Android turns it off after a restart (and on some Wi-Fi changes), and then nothing can be
   installed. AdbKeeper.kt (Home button process) sets the global `adb_wifi_enabled` back to 1 whenever it reads 0
-  (on change, and every 5 min), only while developer options are on; uses the same WRITE_SECURE_SETTINGS grant as
+  (on change, and every 5 min), only while developer options are on (`development_settings_enabled`, not
+  `adb_enabled`: that's USB debugging, off here); uses the same WRITE_SECURE_SETTINGS grant as
   SurroundGuard. Only paired devices can connect.
 - After a power cut the server's host-network containers can start before Wi-Fi has an address and keep an empty
   resolv.conf, and a Wi-Fi blip can make avahi rename the server `homeserver-2.local`. Both look healthy from inside
