@@ -559,8 +559,19 @@ find). Testing takes over the TV screen, so ask first.
 - Server: Jellyfin on host networking (the TV app's UDP 7359 discovery) with /dev/dri + RENDER_GID for VAAPI;
   server/setup adds RENDER_GID, PUID, PGID. The TV signs in with Quick Connect. The TV app's Jellyfin tile shows only
   once the app is installed (TvApp.onlyIfInstalled; the manifest's <queries> must list the package).
+- Downloads through the core (core/torrents.py): GET/POST `/v1/torrents` (list; add {url: magnet | http(s) .torrent |
+  archive:<id>, folder: downloads|movies|shows}), POST `/v1/torrents/{hash}/pause|resume` (qBittorrent 5's stop/start,
+  pause/resume before), DELETE `/v1/torrents/{hash}?files=`; scope `torrent/add`, `torrent/<hash>`; adds and removals
+  are audited. GET `/v1/torrents/archive?q=` is the Internet Archive's own search (its per-item
+  `<id>_archive.torrent`); the home broadband (Three) refuses archive.org at TLS (content filter) until the user turns
+  that off. `Watch` (a thread in core serve, only where data/secrets/qbittorrent.json exists) reports
+  `sensor.torrents` {items (rounded), speed, done_today, available} every 10 s while downloading (60 s idle), sends
+  home_live for downloads of 500 MB or more (once a minute at most, ended when done or removed) and home_notify
+  "Downloaded" once per torrent seen unfinished since the core started. Hub and TV System health: a Downloads tile.
+  The server's HA configuration.yaml (not in the repo) keeps sensor.torrents out of the recorder.
 - Help with legitimate use only (own media, public-domain / Creative Commons, Linux images); no piracy indexers or
-  automated grabbing (Sonarr/Radarr/Prowlarr against pirate trackers). A VPN (gluetun in front of qBittorrent) is
+  automated grabbing (Sonarr/Radarr/Prowlarr against pirate trackers; torrent-search MCPs over pirate sites, such as
+  TorrentClaw or torrent-search-mcp, were asked for and declined). A VPN (gluetun in front of qBittorrent) is
   offered, not built: it needs the user's provider.
 
 ## When the Mac is away (common/mac.py)

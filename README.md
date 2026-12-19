@@ -416,6 +416,11 @@ folders, a real qBittorrent password (in data/secrets/), seeding limits, UPnP of
 and libraries. On the Linux server Jellyfin uses the graphics for any video the TV can't play as it is
 ([server/README.md](server/README.md), section 7).
 
+Downloads also go through the core's API (`/v1/torrents`), so they can be started from chat with a magnet link, a
+`.torrent` link or an Internet Archive item (its own search, `/v1/torrents/archive`). qBittorrent itself stays off the
+internet. System health on the Hub and the TV shows the overall progress, a big download gets a lock-screen Live
+Activity, and a notification says when it's done. There's no search of torrent sites and no automated grabbing.
+
 </details>
 
 <details>

@@ -393,6 +393,7 @@ section("#music", () => [SYNC, MODE, COLOURS, SENS, LAT, NOW, TV, QUEUE, SEARCH]
 
 // sleep timer: fall asleep to a Spotify playlist on the TV (the sleep service runs it; see sleep/__main__.py)
 const BACKUP = "sensor.backup"; // the nightly encrypted backup to Google Drive (backup/)
+const TORRENTS = "sensor.torrents"; // qBittorrent's downloads, through the core (core/torrents.py)
 const DIAL = "sensor.bedside_dial"; // the bedside box's dial: unavailable while the board is offline
 const SLEEP_T = "sensor.sleep_timer";
 const PLAYLISTS = "sensor.spotify_playlists";
@@ -1070,7 +1071,7 @@ if (AMBIENT) setInterval(() => { quote = null; lastSig["#ambient"] = null; rende
 const ago = (ms) => { const m = Math.round(ms / 60000); return !Number.isFinite(m) ? "no refresh yet" : m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 2880 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
 const upFor = (ms) => { const m = Math.floor(ms / 60000); return m < 60 ? `${m} min` : m < 2880 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${Math.floor(m / 1440)} d`; };
 const ageMs = (iso) => iso ? Date.now() - new Date(iso).getTime() : Infinity;
-section("#health", () => [HEALTH, HEALTH_MAC, INVEST, T212, TASKS, BONDS, PHOTOS, LIBRARY, GUEST, SYNC, MODE, HOME, WEATHER, TV, DIAL, BACKUP, ...LIGHTS.map((l) => l.id), ...calIds()], () => {
+section("#health", () => [HEALTH, HEALTH_MAC, INVEST, T212, TASKS, BONDS, PHOTOS, LIBRARY, GUEST, SYNC, MODE, HOME, WEATHER, TV, DIAL, BACKUP, TORRENTS, ...LIGHTS.map((l) => l.id), ...calIds()], () => {
   const h = S[HEALTH];
   const ha = h?.attributes ?? {};
   const hAge = ageMs(ha.updated);
@@ -1152,6 +1153,15 @@ section("#health", () => [HEALTH, HEALTH_MAC, INVEST, T212, TASKS, BONDS, PHOTOS
     : bkAge > 36 * 3600_000 ? ["warn", "Backup", `Last one ${ago(bkAge)}`]
     : ["ok", "Backup", `Google Drive · ${ago(bkAge)} · ${bk.attributes.mb} MB · ${bk.attributes.kept} kept`];
 
+  // downloads (qBittorrent, through the core): one calm line, the overall progress rather than a list
+  const tor = S[TORRENTS];
+  const torItems = (tor?.attributes?.items ?? []).filter((t) => t.state !== "done");
+  const torDone = torItems.reduce((n, t) => n + t.size * t.progress, 0), torSize = torItems.reduce((n, t) => n + t.size, 0);
+  const mbps = (b) => b >= 1024 ** 2 ? `${(b / 1024 ** 2).toFixed(1)} MB/s` : `${Math.round(b / 1024)} KB/s`;
+  const downloadsTile = !tor ? null : tor.state === "unavailable" ? ["warn", "Downloads", "qBittorrent isn't answering"]
+    : torItems.length ? ["ok", "Downloads", `${torItems.length} downloading · ${torSize ? Math.round(torDone / torSize * 100) : 0}% · ${mbps(tor.attributes.speed ?? 0)}`]
+    : ["ok", "Downloads", tor.attributes.done_today ? `Idle · ${tor.attributes.done_today} finished today` : "Idle"];
+
   const tiles = [
     conn?.connected ? ["ok", "Home Assistant", `Connected${conn.haVersion ? ` · ${esc(conn.haVersion)}` : ""}`] : ["bad", "Home Assistant", "Reconnecting…"],
     sup,
@@ -1166,6 +1176,7 @@ section("#health", () => [HEALTH, HEALTH_MAC, INVEST, T212, TASKS, BONDS, PHOTOS
     cal, weather, bulbs, tvTile,
     ...(bedside ? [bedside] : []),
     ...(backupTile ? [backupTile] : []),
+    ...(downloadsTile ? [downloadsTile] : []),
   ];
   const bad = tiles.filter((t) => t[0] === "bad").length;
   const warn = tiles.filter((t) => t[0] === "warn").length;
