@@ -21,7 +21,7 @@ import telemetry
 
 from common.env import load_env, ha_http
 
-from . import finance, tasks
+from . import finance, live, tasks, torrents
 from .db import DB, NotFound
 from .maintenance import Maintenance
 from .publish import Publisher
@@ -158,6 +158,11 @@ def main():
         for target, name in ((publisher.run, "publish"), (publisher.follow, "follow"), (maintenance.run, "maintenance"),
                              (lambda: scheduler(db), "scheduler"), (lambda: reactions(db), "reactions")):
             threading.Thread(target=target, daemon=True, name=name).start()
+        if torrents.SECRET.exists():  # qBittorrent is set up here (python -m media setup)
+            def report(entity, state, attrs):
+                if live.put(db, entity, state, attrs, "torrents"):
+                    publisher.live_changed(entity)
+            threading.Thread(target=torrents.Watch(report).run, daemon=True, name="torrents").start()
         app = create_app(db, admin, health=lambda: {"maintenance": maintenance.status, "published": publisher.last_ok},
                          on_live=publisher.live_changed)
         instrument(app, db, publisher)

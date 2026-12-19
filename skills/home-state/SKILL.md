@@ -17,6 +17,7 @@ python3 ~/.claude/skills/home-state/home_state.py get portfolio/hsbc
 python3 ~/.claude/skills/home-state/home_state.py put portfolio/hsbc file.json   # or - for stdin
 python3 ~/.claude/skills/home-state/home_state.py get state/finance/plan
 python3 ~/.claude/skills/home-state/home_state.py patch state/finance/plan '{"next_review": "2027-01-17"}'
+python3 ~/.claude/skills/home-state/home_state.py post torrents file.json   # POST (or - for stdin; no file: empty body)
 python3 ~/.claude/skills/home-state/home_state.py get 'audit?entity=portfolio'   # quote paths with ? (zsh)
 python3 ~/.claude/skills/home-state/home_state.py schema             # the full OpenAPI description
 ```
@@ -62,6 +63,16 @@ Premium Bonds go in `portfolio/nsandi` as an account named "Premium Bonds" with 
 prize checks, the user's NS&I holder number (theirs, from the NS&I app or a prize letter; not a bond number) goes in
 `state/finance/premium_bonds_holder` as `{"holder": "..."}`: the home system then checks NS&I's public prize
 checker straight away and after every monthly draw, and shows results on the Hub. Only store a number the user gave.
+
+## Downloads (torrents on the home server)
+
+`torrents` lists them (active first: name, state downloading/stalled/queued/paused/done/error, progress 0-1, size,
+speed, eta_s, folder). To start one, POST `torrents` with `{"url": "<magnet link | https .torrent link |
+archive:<id>>", "folder": "downloads"}` (or `movies`, `shows`): `home_state.py post torrents -` with the JSON on stdin.
+`get 'torrents/archive?q=...'` searches the Internet Archive (public-domain films, software, books, audio); add a
+result with its `link`. Pause, resume: POST `torrents/<hash>/pause|resume`; remove: DELETE `torrents/<hash>`
+(`?files=true` also deletes what it downloaded: ask first). The phone is told when one finishes.
+Only links the user gives, or Internet Archive items: never search torrent or piracy sites for them.
 
 ## Screensaver quotes
 

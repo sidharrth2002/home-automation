@@ -2,7 +2,7 @@
 Claude session, a script) can read exactly what each call takes.
 
 Every route but /v1/health needs "Authorization: Bearer <token>". Every token reads everything; writes are limited
-to its scopes ("doc/<collection>/<key>" (the quotes: "doc/screen/quotes"), "portfolio/<source>", "price/<instrument>", "live/<entity>", "media/<source>", or "*"). Document writes take
+to its scopes ("doc/<collection>/<key>" (the quotes: "doc/screen/quotes"), "portfolio/<source>", "price/<instrument>", "live/<entity>", "media/<source>", "torrent/*", or "*"). Document writes take
 "If-Match: <version>" and fail with 409 if the document has moved on.
 """
 import logging
@@ -16,6 +16,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
 from . import finance, live, media, portfolio, quotes, tasks
+from . import torrents as torrents_mod
 from .db import DB, Conflict, Forbidden, NotFound, Principal
 
 log = logging.getLogger("core.server")
@@ -114,6 +115,12 @@ class Shown(BaseModel):
     ids: list[str] = Field(max_length=500)
 
 
+class NewTorrent(BaseModel):
+    url: str = Field(max_length=8000, description="a magnet link, an http(s) link to a .torrent file, or archive:<id> "
+                                                  "(an Internet Archive item, from GET /v1/torrents/archive)")
+    folder: str = Field("downloads", description="downloads (default), movies or shows: where it ends up")
+
+
 class Quote(BaseModel):
     text: str = Field(min_length=1, max_length=300)
     by: str = Field("", max_length=60, description="who said it")
@@ -127,7 +134,7 @@ WORKSPACES = Path(__file__).resolve().parent.parent / "data" / "tasks"  # the wo
 
 
 def create_app(db: DB, admin_token: str, health=lambda: {}, on_live=lambda entity: None,
-               workspaces: Path = WORKSPACES) -> FastAPI:
+               workspaces: Path = WORKSPACES, torrents=None) -> FastAPI:
     app = FastAPI(title="Home core", version="1", description=__doc__)
     bearer = HTTPBearer(auto_error=False)
 
@@ -203,6 +210,62 @@ def create_app(db: DB, admin_token: str, health=lambda: {}, on_live=lambda entit
         p.check(f"doc/{collection}/{key}")
         db.delete_doc(collection, key, p.name, _version(if_match))
         return {"deleted": f"{collection}/{key}"}
+
+    # -- torrents (core/torrents.py: qBittorrent, LAN-only, behind the core) ------------
+    qbt = torrents or torrents_mod.Torrents()
+
+    def qbt_do(fn, *a):
+        try:
+            return fn(*a)
+        except torrents_mod.Unavailable as e:
+            raise HTTPException(503, str(e))
+        except KeyError as e:
+            raise NotFound(f"torrent {e.args[0]}")
+
+    @app.get("/v1/torrents", tags=["torrents"], summary="Every torrent: active first, then the finished ones")
+    def list_torrents(p: Principal = Depends(who)):
+        return {"items": qbt_do(qbt.list)}
+
+    @app.get("/v1/torrents/archive", tags=["torrents"],
+             summary="Search the Internet Archive; add a result with its link (archive:<id>)")
+    def search_archive(q: str = Query(..., min_length=2, max_length=200), rows: int = Query(10, ge=1, le=50),
+                       p: Principal = Depends(who)):
+        try:
+            return {"items": torrents_mod.archive_search(q, rows)}
+        except OSError as e:
+            raise HTTPException(503, f"the Internet Archive isn't answering ({e})")
+
+    @app.get("/v1/torrents/{h}", tags=["torrents"])
+    def get_torrent(h: str, p: Principal = Depends(who)):
+        return qbt_do(qbt.get, h)
+
+    @app.post("/v1/torrents", tags=["torrents"], summary="Start a download from a magnet or .torrent link")
+    def add_torrent(body: NewTorrent, p: Principal = Depends(who)):
+        p.check("torrent/add")
+        out = qbt_do(qbt.add, body.url, body.folder)
+        with db.tx():
+            db.audit(p.name, "add", "torrent", out.get("hash") or "link", {"folder": body.folder})
+        return out
+
+    @app.post("/v1/torrents/{h}/pause", tags=["torrents"])
+    def pause_torrent(h: str, p: Principal = Depends(who)):
+        p.check(f"torrent/{h.lower()}")
+        qbt_do(qbt.pause, h)
+        return {"paused": h}
+
+    @app.post("/v1/torrents/{h}/resume", tags=["torrents"])
+    def resume_torrent(h: str, p: Principal = Depends(who)):
+        p.check(f"torrent/{h.lower()}")
+        qbt_do(qbt.resume, h)
+        return {"resumed": h}
+
+    @app.delete("/v1/torrents/{h}", tags=["torrents"], summary="Remove it; files=true deletes what it downloaded too")
+    def remove_torrent(h: str, files: bool = False, p: Principal = Depends(who)):
+        p.check(f"torrent/{h.lower()}")
+        qbt_do(qbt.remove, h, files)
+        with db.tx():
+            db.audit(p.name, "delete", "torrent", h.lower(), {"files": files})
+        return {"removed": h, "files_deleted": files}
 
     # -- the screensaver's quotes (core/quotes.py) -----------------------------------
     @app.get("/v1/quotes", tags=["screen"], summary="The screensaver's own quotes (the Hub and the TV show them)")

@@ -170,6 +170,9 @@ def main(argv):
     elif cmd == "put" and len(args) == 2:
         text = sys.stdin.read() if args[1] == "-" else Path(args[1]).read_text()
         out = call("PUT", args[0], json.loads(text), if_match)
+    elif cmd == "post" and len(args) in (1, 2):
+        text = "" if len(args) == 1 else sys.stdin.read() if args[1] == "-" else Path(args[1]).read_text()
+        out = call("POST", args[0], json.loads(text) if text.strip() else None)
     elif cmd == "patch" and len(args) == 2:
         out = call("PATCH", args[0], json.loads(args[1]), if_match)
     elif cmd == "delete" and len(args) == 1:
