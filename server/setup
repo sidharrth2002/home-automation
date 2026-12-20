@@ -95,6 +95,20 @@ else
   chmod 600 .env
 fi
 
+# ── qBittorrent through Proton VPN (docker-compose.vpn.yml), once its key is in data/secrets ─────────────────────
+# The kernel's WireGuard is faster and lighter than gluetun's built-in one; load it now and at every boot.
+if [[ -f data/secrets/wireguard_private_key ]]; then
+  if ! grep -q '^COMPOSE_FILE=.*docker-compose.vpn.yml' .env; then
+    if [[ $CHECK ]]; then need ".env COMPOSE_FILE with docker-compose.vpn.yml"
+    else sed -i 's/^\(COMPOSE_FILE=.*\)$/\1:docker-compose.vpn.yml/' .env; echo "  .env: COMPOSE_FILE += docker-compose.vpn.yml"; fi
+  fi
+  if [[ ! -f /etc/modules-load.d/wireguard.conf ]]; then
+    if [[ $CHECK ]]; then need "WireGuard loaded at boot (/etc/modules-load.d/wireguard.conf)"
+    else echo wireguard | sudo tee /etc/modules-load.d/wireguard.conf >/dev/null && sudo modprobe wireguard \
+           && echo "  WireGuard loaded at boot"; fi
+  fi
+fi
+
 # ── Home Assistant behind the tunnel: trust the proxy on this machine ─────────────────────────────
 # Home Assistant keeps its web server's settings in .storage/http now (a YAML http: section is ignored once it has
 # migrated, "yaml_migration_done"), so the trusted proxies go there: 127.0.0.1 is the tunnel on this machine (host

@@ -37,6 +37,14 @@ if grep -q '^nameserver' /etc/resolv.conf; then
     fi
   done
 fi
+#    qBittorrent lives in gluetun's network (docker-compose.vpn.yml). When gluetun restarts (above, an update, a
+#    crash), qBittorrent is left in the old, dead network: no web page, no downloads. Restart it after gluetun.
+g=$(docker inspect -f '{{.State.Running}} {{.State.StartedAt}}' gluetun 2>/dev/null)
+q=$(docker inspect -f '{{.State.Running}} {{.State.StartedAt}}' qbittorrent 2>/dev/null)
+if [[ $g == true\ * && $q == true\ * && ${q#* } < ${g#* } ]]; then
+  log "gluetun restarted after qBittorrent: restarting qBittorrent into its network"
+  docker restart qbittorrent >/dev/null 2>&1
+fi
 # 2. After a Wi-Fi reconnect avahi can hear its own name echoed back, call it a conflict, become <host>-2.local and
 #    stay that way; the Mac's tools (bin/ha, music_sync, the MCP) look for <host>.local (2026-12-09 to -15).
 want="$(hostname -s).local"

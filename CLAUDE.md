@@ -593,8 +593,15 @@ find). Testing takes over the TV screen, so ask first.
   The server's HA configuration.yaml (not in the repo) keeps sensor.torrents out of the recorder.
 - Help with legitimate use only (own media, public-domain / Creative Commons, Linux images); no piracy indexers or
   automated grabbing (Sonarr/Radarr/Prowlarr against pirate trackers; torrent-search MCPs over pirate sites, such as
-  TorrentClaw or torrent-search-mcp, were asked for and declined). A VPN (gluetun in front of qBittorrent) is
-  offered, not built: it needs the user's provider.
+  TorrentClaw or torrent-search-mcp, were asked for and declined).
+- VPN (docker-compose.vpn.yml, on the server via COMPOSE_FILE; server/setup adds it once
+  data/secrets/wireguard_private_key exists): gluetun v3.41 with Proton VPN Plus over WireGuard, P2P servers only
+  (VPN_COUNTRIES, default Netherlands,Switzerland), qBittorrent `network_mode: service:gluetun` with its ports `!reset`
+  and :8090 published on gluetun. Proton forwards one port (NAT-PMP); gluetun writes it to data/gluetun/forwarded_port
+  and `Watch.sync_port` sets qBittorrent's listen_port to it, interface tun0, on each change of the file's number or
+  mtime (qBittorrent needs it re-set after a reconnect even when the number is the same). sensor.torrents gets
+  `vpn` (the file exists); Hub and TV tiles add "via VPN". server/selfcheck restarts qBittorrent when gluetun started
+  after it (a restarted gluetun leaves it in a dead network namespace). The key never goes in .env or the repo.
 
 ## When the Mac is away (common/mac.py)
 

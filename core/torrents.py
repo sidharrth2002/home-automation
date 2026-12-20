@@ -26,6 +26,8 @@ from common.env import ha_http
 log = logging.getLogger("core.torrents")
 ROOT = Path(__file__).resolve().parent.parent
 SECRET = ROOT / "data" / "secrets" / "qbittorrent.json"
+# The port Proton VPN forwards to us, written by gluetun (docker-compose.yml); qBittorrent must listen on it
+PORT_FILE = ROOT / "data" / "gluetun" / "forwarded_port"
 ENTITY = "sensor.torrents"
 FOLDERS = {"downloads": "", "movies": "movies", "shows": "shows"}  # folder -> qBittorrent category ("" = downloads/)
 BIG = 500 * 1024 ** 2  # a download this size or more gets a Live Activity
@@ -220,6 +222,11 @@ class Torrents:
     def resume(self, h: str):
         self._hash_action(h, "start", "resume")
 
+    def listen_on(self, port: int):
+        """Listen on the VPN's forwarded port, on the VPN's interface only (so nothing leaks if it drops)."""
+        self.qbt.call("/api/v2/app/setPreferences", {"json": json.dumps(
+            {"listen_port": port, "random_port": False, "upnp": False, "current_network_interface": "tun0"})})
+
     def remove(self, h: str, files: bool = False):
         self.get(h)
         self.qbt.call("/api/v2/torrents/delete", {"hashes": h.lower(), "deleteFiles": "true" if files else "false"})
@@ -259,8 +266,10 @@ def live_message(t: dict) -> str:
 class Watch:
     """Follows qBittorrent: reports sensor.torrents, keeps big downloads on the lock screen, says when one is done."""
 
-    def __init__(self, report, torrents: Torrents | None = None, fire=fire, clock=time.monotonic):
+    def __init__(self, report, torrents: Torrents | None = None, fire=fire, clock=time.monotonic,
+                 port_file: Path = PORT_FILE):
         self.report, self.t, self.fire, self.clock = report, torrents or Torrents(), fire, clock
+        self.port_file, self.port_seen = port_file, None  # (port, mtime) last given to qBittorrent
         self.unfinished: set[str] = set()  # seen downloading since the core started (so a restart doesn't re-announce)
         self.live: dict[str, tuple[float, str]] = {}  # hash -> (last sent, message)
         self.down = False
@@ -275,7 +284,21 @@ class Watch:
                            "progress": round(t["progress"], 2), "speed": _coarse(t["speed"]),
                            "eta_s": None if t["eta_s"] is None else round(t["eta_s"], -1)}
                           for t in (active + recent)[:10]],
-                "speed": _coarse(sum(t["speed"] for t in active)), "done_today": len(recent)}
+                "speed": _coarse(sum(t["speed"] for t in active)), "done_today": len(recent),
+                "vpn": self.port_file.exists()}
+
+    def sync_port(self):
+        """Proton gives a new forwarded port on each (re)connect; gluetun writes it down. qBittorrent needs it set
+        again even when it's the same number (it stops listening after a drop), so follow the file's time too."""
+        try:
+            st = self.port_file.stat()
+            seen = (int(self.port_file.read_text().split(",")[0]), st.st_mtime)
+        except (OSError, ValueError):
+            return
+        if seen != self.port_seen:
+            self.t.listen_on(seen[0])
+            log.info("listening on the VPN's forwarded port %s", seen[0])
+            self.port_seen = seen
 
     def tick(self) -> bool:
         """One look. Returns whether anything is downloading (the caller looks again sooner)."""
@@ -289,6 +312,7 @@ class Watch:
             self.down = True
             return False
         self.down = False
+        self.sync_port()
         active = [t for t in items if t["state"] != "done"]
         self.report(ENTITY, len(active), self.attributes(items))
         for t in items:

@@ -3,6 +3,7 @@
 Run: .venv/bin/python -m tests.test_torrents
 """
 import json
+import os
 import tempfile
 import threading
 import urllib.parse
@@ -69,6 +70,9 @@ class FakeQbt(BaseHTTPRequestHandler):
             FakeQbt.store[hh] = {"hash": hh, "name": "new", "state": "metaDL", "progress": 0, "size": 0,
                                  "dlspeed": 0, "eta": 8640000, "category": form.get("category", ""), "added_on": 3}
             return self._reply(200, "Ok.")
+        if path == "/api/v2/app/setPreferences":
+            FakeQbt.prefs = json.loads(form["json"])
+            return self._reply(200)
         if path == "/api/v2/torrents/stop":
             FakeQbt.store[h]["state"] = "stoppedDL"
         elif path == "/api/v2/torrents/start":
@@ -163,6 +167,10 @@ def test_client_and_api(tmp: Path):
     assert H2 not in FakeQbt.store
     assert [a["action"] for a in db.audit_trail("torrent")] == ["delete", "add"]
 
+    t.listen_on(51234)
+    assert FakeQbt.prefs == {"listen_port": 51234, "random_port": False, "upnp": False,
+                             "current_network_interface": "tun0"}
+
     # qBittorrent down: 503, not a crash
     srv.shutdown(), srv.server_close()
     assert api.get("/v1/torrents", headers=admin).status_code == 503
@@ -214,6 +222,20 @@ def test_watch():
     w2 = torrents.Watch(lambda *a: None, T(), fire=lambda e, d: sent.append((e, d)))
     w2.tick()
     assert len(sent) == n
+
+    # behind the VPN: qBittorrent follows gluetun's forwarded port, again after each reconnect
+    with tempfile.TemporaryDirectory() as d:
+        pf, ports = Path(d) / "forwarded_port", []
+        T.listen_on = lambda self, p: ports.append(p)
+        w3 = torrents.Watch(lambda e, s, a: reported.append((e, s, a)), T(), fire=lambda *a: None, port_file=pf)
+        w3.tick()
+        assert ports == [] and reported[-1][2]["vpn"] is False
+        pf.write_text("51234")
+        w3.tick(), w3.tick()
+        assert ports == [51234] and reported[-1][2]["vpn"] is True
+        os.utime(pf, (1, 1))  # gluetun wrote it again (reconnected), same number
+        w3.tick()
+        assert ports == [51234, 51234]
 
     # qBittorrent down: reported once as unavailable
     T.down, before = True, len(reported)

@@ -418,7 +418,8 @@ and libraries. On the Linux server Jellyfin uses the graphics for any video the 
 
 Downloads also go through the core's API (`/v1/torrents`), so they can be started from chat with a magnet link, a
 `.torrent` link or an Internet Archive item (its own search, `/v1/torrents/archive`). qBittorrent itself stays off the
-internet. System health on the Hub and the TV shows the overall progress, a big download gets a lock-screen Live
+internet, and on the server it can download through Proton VPN (docker-compose.vpn.yml, gluetun): only qBittorrent
+uses the tunnel, and it pauses rather than leaks if the tunnel drops. System health on the Hub and the TV shows the overall progress, a big download gets a lock-screen Live
 Activity, and a notification says when it's done. There's no search of torrent sites and no automated grabbing.
 
 </details>
