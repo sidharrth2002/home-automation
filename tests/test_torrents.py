@@ -193,8 +193,9 @@ def test_watch():
                 raise torrents.Unavailable("down")
             return [dict(i) for i in items]
 
+    scans = []
     w = torrents.Watch(lambda e, s, a: reported.append((e, s, a)), T(), fire=lambda e, d: sent.append((e, d)),
-                       clock=lambda: clock[0])
+                       clock=lambda: clock[0], scan=lambda: scans.append(1))
     assert w.tick() is True
     assert reported[-1][0] == "sensor.torrents" and reported[-1][1] == 2
     assert [e for e, _ in sent] == ["home_live"] and sent[0][1]["progress"] == 20  # only the big one
@@ -214,12 +215,13 @@ def test_watch():
     assert [e for e, _ in sent[2:]] == ["home_live", "home_notify", "home_notify"], sent[2:]
     assert sent[2][1] == {"tag": f"torrent-{H1[:8]}", "end": True}
     assert "big.iso" in sent[3][1]["message"] and "downloads/" in sent[3][1]["message"]
+    assert scans == [1]  # Jellyfin told once for the two that finished together
     n = len(sent)
     w.tick()
-    assert len(sent) == n  # never twice
+    assert len(sent) == n and scans == [1]  # never twice
 
     # a restart doesn't announce what was already done
-    w2 = torrents.Watch(lambda *a: None, T(), fire=lambda e, d: sent.append((e, d)))
+    w2 = torrents.Watch(lambda *a: None, T(), fire=lambda e, d: sent.append((e, d)), scan=lambda: scans.append(2))
     w2.tick()
     assert len(sent) == n
 
