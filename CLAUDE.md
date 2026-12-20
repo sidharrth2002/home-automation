@@ -620,6 +620,10 @@ find). Testing takes over the TV screen, so ask first.
   amber "Paused · VPN reconnecting". server/selfcheck restarts qBittorrent when gluetun started
   after it (a restarted gluetun leaves it in a dead network namespace). The key never goes in .env or the repo.
 
+- Tailscale on the server (server/README.md "Away from home"): hostname homeserver, exit node, `--accept-dns=false`
+  (keep it: DNS fragility), IPv4+IPv6 forwarding in /etc/sysctl.d/99-tailscale.conf. qBittorrent and Jellyfin stay off
+  the Cloudflare tunnel (Cloudflare's terms on video; qBittorrent can delete files): away, they're reached over Tailscale.
+
 ## When the Mac is away (common/mac.py)
 
 - The Mac runs music sync and announce when it's on (HOME_ONLY), reporting them in sensor.system_health_mac. The
