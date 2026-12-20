@@ -207,6 +207,22 @@ sudo tailscale up --accept-dns=false --advertise-exit-node --hostname=homeserver
   `http://homeserver:8096`. Choosing homeserver as the exit node in the app makes the phone browse from home (UK
   apps, banks); leave it off otherwise, it's slower from far away.
 
+### The server's files in Finder (Samba)
+
+The media library (Movies, Shows, downloads) as a drive on the Mac: Finder → the server under Locations, or Go →
+Connect to Server → `smb://homeserver` (on Tailscale from away; `smb://homeserver.local` at home). Only the home
+network and Tailscale may connect (`hosts allow`); the password is in the Mac's Keychain. Everything else on the
+server: Cyberduck (SFTP, `homeserver`, your SSH key).
+
+```sh
+sudo apt-get install -y samba
+sudo install -m 644 server/smb.conf.example /etc/samba/smb.conf   # fill in the <...>s first
+sudo systemctl disable --now samba-ad-dc nmbd; sudo systemctl enable --now smbd
+sudo smbpasswd -a $USER
+```
+
+For the sidebar, an avahi service file (`/etc/avahi/services/smb.service`, type `_smb._tcp`, port 445).
+
 ## Day to day
 
 | | |

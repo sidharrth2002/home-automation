@@ -627,6 +627,10 @@ find). Testing takes over the TV screen, so ask first.
 - Offline (2026-12-20): server/selfcheck counts 2-minute checks without the internet (generate_204, then 1.1.1.1);
   5 → `ifdown --force/ifup` the Wi-Fi (ifupdown, /etc/network/interfaces; no NetworkManager), 15 → reboot (shares
   last_reboot's 6 h limit). Only after 20 min of uptime, like the rest.
+- Samba on the server (2026-12-20): share Media = data/media for user sid, SMB3 + vfs fruit, `hosts allow` LAN and
+  100.64.0.0/10 only, `bind interfaces only = no` (the Tailscale IP ends in .0, which interfaces= rejects); Bonjour via
+  /etc/avahi/services/smb.service; password in the Mac Keychain (internet password, smb, homeserver/.local/IP). Template:
+  server/smb.conf.example. Only the media library is shared (never data/secrets).
 - Memory (2026-12-20): every container has a mem_limit (docker-compose*.yml; applied live with `docker update`, so no
   restart was needed), and server/selfcheck SIGTERMs any `python -m <service>` above MEM_LIMIT_MB (default 1500; the
   supervisor restarts it) and notifies once per 6 h, except investments (notify only: a restart signs in to the
