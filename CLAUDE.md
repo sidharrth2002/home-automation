@@ -572,7 +572,9 @@ find). Testing takes over the TV screen, so ask first.
   (default data/media, gitignored): Movies, Shows, downloads, .incomplete; Jellyfin mounts it read-only.
 - `python -m media setup` is idempotent: qBittorrent's password replaces the per-start temporary one (from
   `docker logs`), categories movies/shows → those folders (auto TMM), seeding stops at ratio 1 or 24 h, UPnP off;
-  Jellyfin's wizard via /Startup/* (remote access off) and libraries via /Library/VirtualFolders. Passwords in
+  Jellyfin's wizard via /Startup/* (remote access off) and libraries via /Library/VirtualFolders, each with
+  EnableRealtimeMonitor; VAAPI on /dev/dri/renderD128 (decode h264/hevc/vp9 incl. 10-bit, encode on) where it exists.
+  It leaves qBittorrent's listen_port alone behind the VPN (data/gluetun/forwarded_port: the core's to keep). Passwords in
   data/secrets/qbittorrent.json, jellyfin.json (0600); never print them. qBittorrent 409s on editing a category to
   the path it has, so unchanged ones are skipped.
 - Versions: Jellyfin 12.4 and qBittorrent 5.3.0 (linuxserver ls487). The Jellyfin Android TV app refuses old servers
