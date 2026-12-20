@@ -10,7 +10,8 @@ What it does:
   "shows" that move a finished download into Movies or Shows (anything else stays in downloads/); stop seeding at a
   ratio of 1 or after a day; UPnP off (it opens nothing on the router)
 - Jellyfin: through its first-run wizard (a user, British metadata, no access from outside the home), the
-  libraries Movies, Shows and Downloads, and the server's name (Home)
+  libraries Movies, Shows and Downloads (each watching its folder, so a download shows up at once), the server's name
+  (Home), and, where there's a graphics chip (/dev/dri/renderD128), converting video on it (VAAPI)
 
 Passwords are made up here and kept in data/secrets/qbittorrent.json and jellyfin.json (0600). On the TV, sign in to
 the Jellyfin app with Quick Connect: it shows a code to approve at http://<this machine>:8096 → your user → Quick
@@ -40,6 +41,10 @@ CATEGORIES = {"movies": "/media/Movies", "shows": "/media/Shows"}
 LIBRARIES = [("Movies", "movies", "/media/Movies"), ("Shows", "tvshows", "/media/Shows"),
              ("Downloads", "homevideos", "/media/downloads")]
 SERVER_NAME = "Home"  # what the TV app calls this server
+VPN_PORT = ROOT / "data" / "gluetun" / "forwarded_port"
+RENDER = Path("/dev/dri/renderD128")  # the server's graphics (the Ryzen's Vega 8), for converting video
+# what that chip decodes in hardware (vainfo: H.264, HEVC 8/10-bit, VP9 8/10-bit) and so what Jellyfin hands it
+HW_DECODE = ["h264", "hevc", "vp9"]
 JF_AUTH = 'MediaBrowser Client="home-automation", Device="setup", DeviceId="home-media-setup", Version="1"'
 
 
@@ -125,7 +130,9 @@ def setup_qbittorrent():
         "auto_tmm_enabled": True,  # a category's folder decides where a download ends up
         "max_ratio_enabled": True, "max_ratio": 1.0, "max_seeding_time_enabled": True, "max_seeding_time": 1440,
         "max_ratio_act": 0,  # then stop the torrent (the files stay)
-        "upnp": False, "listen_port": 6881, "random_port": False,
+        "upnp": False,
+        # behind the VPN (docker-compose.vpn.yml) the port is the VPN's forwarded one, kept by the core: leave it
+        **({} if VPN_PORT.exists() else {"listen_port": 6881, "random_port": False}),
     })})
     have = json.loads(qbt.post("/api/v2/torrents/categories", {}) or "{}")
     for name, path in CATEGORIES.items():
@@ -180,7 +187,23 @@ def setup_jellyfin():
             q = urllib.parse.urlencode({"name": name, "collectionType": kind, "refreshLibrary": "true"})
             jf("POST", f"/Library/VirtualFolders?{q}", {"LibraryOptions": {"PathInfos": [{"Path": path}]}}, token=token)
             print(f"Jellyfin: library {name} ({path})")
+    # new downloads show up as soon as they land, not at the next scan (every 12 hours)
+    for f in jf("GET", "/Library/VirtualFolders", token=token) or []:
+        opts = f.get("LibraryOptions") or {}
+        if not opts.get("EnableRealtimeMonitor"):
+            jf("POST", "/Library/VirtualFolders/LibraryOptions",
+               {"Id": f["ItemId"], "LibraryOptions": {**opts, "EnableRealtimeMonitor": True}}, token=token)
+            print(f"Jellyfin: {f['Name']} watches its folder")
     print("Jellyfin: libraries ready")
+    # converting video the TV can't play as it is: on the graphics chip (VAAPI), not the CPU
+    if RENDER.exists():
+        enc = jf("GET", "/System/Configuration/encoding", token=token)
+        want = {"HardwareAccelerationType": "vaapi", "VaapiDevice": str(RENDER), "HardwareDecodingCodecs": HW_DECODE,
+                "EnableDecodingColorDepth10Hevc": True, "EnableDecodingColorDepth10Vp9": True,
+                "EnableHardwareEncoding": True}
+        if any(enc.get(k) != v for k, v in want.items()):
+            jf("POST", "/System/Configuration/encoding", {**enc, **want}, token=token)
+            print("Jellyfin: converts video on the graphics chip (VAAPI)")
 
 
 def setup():

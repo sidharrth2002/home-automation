@@ -162,8 +162,8 @@ on the home network: neither goes through the tunnel.
 - On the TV: install **Jellyfin for Android TV** from Google Play; it finds the server by itself. Sign in with
   **Quick Connect** (approve the code at `http://<server>:8096`, signed in as the user in data/secrets/jellyfin.json).
   Its tile then shows on the TV app's Home.
-- Video the TV can't play as it is gets converted on the Ryzen's graphics: Jellyfin → Dashboard → Playback →
-  Transcoding → Video Acceleration API (VAAPI), device `/dev/dri/renderD128`.
+- Video the TV can't play as it is gets converted on the Ryzen's graphics (VAAPI, `/dev/dri/renderD128`);
+  `python -m media setup` turns that on, and has each library watch its folder so a download shows up at once.
 - 256 GB fills quickly: a USB disk mounted at e.g. /srv/media, as MEDIA_DIR, before the first download.
 - Torrenting shows this home's IP address to everyone in the swarm, unless qBittorrent goes through the VPN:
 

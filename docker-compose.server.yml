@@ -16,8 +16,7 @@ services:
       - "homeassistant:127.0.0.1"
 
   # Jellyfin on the host's network, so the TV's app finds it by itself (a UDP broadcast on 7359), and with the
-  # Ryzen's graphics for converting video the TV can't play as it is (VAAPI; turn it on in Jellyfin's Dashboard →
-  # Playback → Transcoding: Video Acceleration API, device /dev/dri/renderD128)
+  # Ryzen's graphics for converting video the TV can't play as it is (VAAPI; `python -m media setup` turns it on)
   jellyfin:
     network_mode: host
     ports: !reset []
