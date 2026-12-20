@@ -404,9 +404,13 @@ fun HealthCard(ctx: Ctx, connected: Boolean, calendars: Int, modifier: Modifier 
         fun JsonObject.d(k: String) = (this[k] as? JsonPrimitive)?.doubleOrNull ?: 0.0
         val size = active.sumOf { it.d("size") }; val got = active.sumOf { it.d("size") * it.d("progress") }
         val speed = t.num("speed") ?: 0.0
-        val vpn = if (t.bool("vpn") == true) " · via VPN" else "" // qBittorrent behind gluetun (docker-compose.vpn.yml)
+        // behind the VPN (docker-compose.vpn.yml): {up, country}; absent or null where there's no VPN
+        val v = t.attrs["vpn"] as? JsonObject
+        val vpnUp = (v?.get("up") as? JsonPrimitive)?.contentOrNull == "true"
+        val vpn = if (vpnUp) " · VPN: ${(v?.get("country") as? JsonPrimitive)?.contentOrNull ?: "connected"}" else ""
         when {
             t.state == "unavailable" -> Triple(Lvl.WARN, "Downloads", "qBittorrent (or its VPN) isn't answering")
+            v != null && !vpnUp -> Triple(Lvl.WARN, "Downloads", "${if (active.isNotEmpty()) "${active.size} paused" else "Paused"} · VPN reconnecting")
             active.isNotEmpty() -> Triple(Lvl.OK, "Downloads", "${active.size} downloading · ${if (size > 0) (got / size * 100).toInt() else 0}% · " +
                 (if (speed >= 1048576) "%.1f MB/s".format(speed / 1048576) else "${(speed / 1024).toInt()} KB/s") + vpn)
             (t.num("done_today") ?: 0.0) > 0 -> Triple(Lvl.OK, "Downloads", "Idle · ${t.num("done_today")!!.toInt()} finished today$vpn")

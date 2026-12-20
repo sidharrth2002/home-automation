@@ -600,7 +600,10 @@ find). Testing takes over the TV screen, so ask first.
   and :8090 published on gluetun. Proton forwards one port (NAT-PMP); gluetun writes it to data/gluetun/forwarded_port
   and `Watch.sync_port` sets qBittorrent's listen_port to it, interface tun0, on each change of the file's number or
   mtime (qBittorrent needs it re-set after a reconnect even when the number is the same). sensor.torrents gets
-  `vpn` (the file exists); Hub and TV tiles add "via VPN". server/selfcheck restarts qBittorrent when gluetun started
+  `vpn`: null without a VPN (no data/gluetun/), else {up, country} from gluetun's control server (127.0.0.1:8000,
+  GLUETUN_URL; read-only routes with auth none in media/gluetun-auth.toml, since v3.40 every route needs a role) plus
+  qBittorrent's connection_status (up is false when it's "disconnected"). Hub and TV tiles: "· VPN: <country>", or
+  amber "Paused · VPN reconnecting". server/selfcheck restarts qBittorrent when gluetun started
   after it (a restarted gluetun leaves it in a dead network namespace). The key never goes in .env or the repo.
 
 ## When the Mac is away (common/mac.py)

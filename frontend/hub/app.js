@@ -1158,8 +1158,11 @@ section("#health", () => [HEALTH, HEALTH_MAC, INVEST, T212, TASKS, BONDS, PHOTOS
   const torItems = (tor?.attributes?.items ?? []).filter((t) => t.state !== "done");
   const torDone = torItems.reduce((n, t) => n + t.size * t.progress, 0), torSize = torItems.reduce((n, t) => n + t.size, 0);
   const mbps = (b) => b >= 1024 ** 2 ? `${(b / 1024 ** 2).toFixed(1)} MB/s` : `${Math.round(b / 1024)} KB/s`;
-  const viaVpn = tor?.attributes?.vpn ? " · via VPN" : ""; // qBittorrent behind gluetun (docker-compose.vpn.yml)
+  // behind the VPN (docker-compose.vpn.yml): {up, country}; null where there's no VPN
+  const vpn = tor?.attributes?.vpn;
+  const viaVpn = vpn?.up ? ` · VPN: ${esc(vpn.country ?? "connected")}` : "";
   const downloadsTile = !tor ? null : tor.state === "unavailable" ? ["warn", "Downloads", "qBittorrent (or its VPN) isn't answering"]
+    : vpn && !vpn.up ? ["warn", "Downloads", `${torItems.length ? `${torItems.length} paused` : "Paused"} · VPN reconnecting`]
     : torItems.length ? ["ok", "Downloads", `${torItems.length} downloading · ${torSize ? Math.round(torDone / torSize * 100) : 0}% · ${mbps(tor.attributes.speed ?? 0)}${viaVpn}`]
     : ["ok", "Downloads", (tor.attributes.done_today ? `Idle · ${tor.attributes.done_today} finished today` : "Idle") + viaVpn];
 

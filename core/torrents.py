@@ -43,6 +43,28 @@ def qbt_url() -> str:
     return os.environ.get("QBT_URL", "http://127.0.0.1:8090").rstrip("/")
 
 
+def gluetun_url() -> str:
+    return os.environ.get("GLUETUN_URL", "http://127.0.0.1:8000").rstrip("/")
+
+
+def _get_json(url: str) -> dict:
+    with urllib.request.urlopen(url, timeout=5) as r:
+        return json.loads(r.read() or b"{}")
+
+
+def vpn_status(get=_get_json, qbt_connection: str | None = None) -> dict:
+    """Is qBittorrent's tunnel up, and where does it come out? From gluetun's control server (read-only routes,
+    media/gluetun-auth.toml). Up means gluetun's VPN is running, it has a public address through the tunnel, and
+    qBittorrent itself isn't cut off (its connection_status "disconnected": the tunnel dropped, the firewall holds)."""
+    try:
+        running = get(f"{gluetun_url()}/v1/vpn/status").get("status") == "running"
+        ip = get(f"{gluetun_url()}/v1/publicip/ip") if running else {}
+    except (urllib.error.URLError, OSError, ValueError):
+        return {"up": False, "country": None}
+    up = running and bool(ip.get("public_ip")) and qbt_connection != "disconnected"
+    return {"up": up, "country": ip.get("country") or None}
+
+
 class Qbt:
     """A signed-in qBittorrent Web API session; signs in again when the cookie has gone stale."""
 
@@ -222,6 +244,10 @@ class Torrents:
     def resume(self, h: str):
         self._hash_action(h, "start", "resume")
 
+    def connection(self) -> str:
+        """qBittorrent's own view: connected, firewalled (no one has connected in yet) or disconnected."""
+        return json.loads(self.qbt.call("/api/v2/transfer/info", get=True) or "{}").get("connection_status", "")
+
     def listen_on(self, port: int):
         """Listen on the VPN's forwarded port, on the VPN's interface only (so nothing leaks if it drops)."""
         self.qbt.call("/api/v2/app/setPreferences", {"json": json.dumps(
@@ -267,9 +293,10 @@ class Watch:
     """Follows qBittorrent: reports sensor.torrents, keeps big downloads on the lock screen, says when one is done."""
 
     def __init__(self, report, torrents: Torrents | None = None, fire=fire, clock=time.monotonic,
-                 port_file: Path = PORT_FILE):
+                 port_file: Path = PORT_FILE, vpn=vpn_status):
         self.report, self.t, self.fire, self.clock = report, torrents or Torrents(), fire, clock
         self.port_file, self.port_seen = port_file, None  # (port, mtime) last given to qBittorrent
+        self.vpn_check, self.vpn = vpn, None  # None: no VPN here (docker-compose.vpn.yml isn't in use)
         self.unfinished: set[str] = set()  # seen downloading since the core started (so a restart doesn't re-announce)
         self.live: dict[str, tuple[float, str]] = {}  # hash -> (last sent, message)
         self.down = False
@@ -285,7 +312,7 @@ class Watch:
                            "eta_s": None if t["eta_s"] is None else round(t["eta_s"], -1)}
                           for t in (active + recent)[:10]],
                 "speed": _coarse(sum(t["speed"] for t in active)), "done_today": len(recent),
-                "vpn": self.port_file.exists()}
+                "vpn": self.vpn}  # {up, country} behind the VPN, else None
 
     def sync_port(self):
         """Proton gives a new forwarded port on each (re)connect; gluetun writes it down. qBittorrent needs it set
@@ -313,6 +340,8 @@ class Watch:
             return False
         self.down = False
         self.sync_port()
+        if self.port_file.parent.exists():  # gluetun's folder: qBittorrent is behind the VPN
+            self.vpn = self.vpn_check(qbt_connection=self.t.connection())
         active = [t for t in items if t["state"] != "done"]
         self.report(ENTITY, len(active), self.attributes(items))
         for t in items:
