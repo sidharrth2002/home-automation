@@ -624,6 +624,11 @@ find). Testing takes over the TV screen, so ask first.
   (keep it: DNS fragility), IPv4+IPv6 forwarding in /etc/sysctl.d/99-tailscale.conf. qBittorrent and Jellyfin stay off
   the Cloudflare tunnel (Cloudflare's terms on video; qBittorrent can delete files): away, they're reached over Tailscale.
 
+- Memory (2026-12-20): every container has a mem_limit (docker-compose*.yml; applied live with `docker update`, so no
+  restart was needed), and server/selfcheck SIGTERMs any `python -m <service>` above MEM_LIMIT_MB (default 1500; the
+  supervisor restarts it) and notifies once per 6 h, except investments (notify only: a restart signs in to the
+  broker). Why: music_sync reached 5.3 GB RSS on 2026-12-19 (earlyoom killed it); the leak itself isn't found yet.
+
 ## When the Mac is away (common/mac.py)
 
 - The Mac runs music sync and announce when it's on (HOME_ONLY), reporting them in sensor.system_health_mac. The
