@@ -21,7 +21,7 @@ import telemetry
 
 from common.env import load_env, ha_http
 
-from . import finance, live, tasks, torrents
+from . import finance, live, outdoor, tasks, torrents
 from .db import DB, NotFound
 from .maintenance import Maintenance
 from .publish import Publisher
@@ -163,6 +163,11 @@ def main():
                 if live.put(db, entity, state, attrs, "torrents"):
                     publisher.live_changed(entity)
             threading.Thread(target=torrents.Watch(report).run, daemon=True, name="torrents").start()
+
+        def report_outdoor(entity, state, attrs):  # how light it is outside (TV mode's lamps follow it)
+            if live.put(db, entity, state, attrs, "outdoor"):
+                publisher.live_changed(entity)
+        threading.Thread(target=outdoor.Watch(report_outdoor).run, daemon=True, name="outdoor").start()
         app = create_app(db, admin, health=lambda: {"maintenance": maintenance.status, "published": publisher.last_ok},
                          on_live=publisher.live_changed)
         instrument(app, db, publisher)

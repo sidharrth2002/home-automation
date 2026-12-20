@@ -115,33 +115,50 @@ def test_tv():
 
 
 def test_tv_daylight():
-    """TV glow follows the light outside: night stays subtle, full day is brighter, and a change fades in."""
+    """By day the side lamps are off and the strips at their dimmest; after dark it's the usual subtle glow; the
+    change fades, and the lamps don't flick on and off when the light hovers at dusk."""
     assert daylight(-18) == 0 and daylight(None) == 0 and daylight(30) == 1
     assert daylight(30, 100) == 0.5 and 0 < daylight(0) < 1
+    assert daylight(30, 0, lux=100) == 0 and daylight(-10, 0, lux=20000) == 1  # the light outside wins
+    assert 0 < daylight(None, None, lux=1900) < 1
     audio, _ = synth()
 
-    def run(level, change_at=None, to=None):
-        a, show = Analyzer(), Show(2)
-        show.mode, show.daylight = "tv", level
-        dims, prev, max_step = [], None, 0
+    def run(level, changes=()):
+        """Two lamps (outputs 0, 1) and a strip (2). Returns per-hop (lamp frame, strip dimming) after 5 s."""
+        a, show = Analyzer(), Show(3)
+        show.mode, show.daylight, show.tv_lamps = "tv", level, {0, 1}
+        out = []
         for i in range(len(audio) // HOP):
             now = (i + 1) * HOP / SR
-            if change_at and now >= change_at:
-                show.daylight = to
-            d = show.update(a.process(audio[i * HOP:(i + 1) * HOP], now), a.tempo, now)[0]["dimming"]
+            for at, to in changes:
+                if now >= at:
+                    show.daylight = to
+            frames = show.update(a.process(audio[i * HOP:(i + 1) * HOP], now), a.tempo, now)
+            assert frames[0] == frames[1]
             if now > 5:
-                max_step = max(max_step, abs(d - prev)) if prev is not None else 0
-                dims.append(d)
-                prev = d
-        return dims, max_step
+                out.append((frames[0], frames[2]["dimming"]))
+        return out
 
-    night, _ = run(0.0)
-    day, _ = run(1.0)
-    dusk, step = run(1.0, change_at=10, to=0.0)
-    print(f"TV daylight: night {min(night)}..{max(night)}%, day {min(day)}..{max(day)}%, "
-          f"day->night ends at {dusk[-1]}%, max step {step}% per hop")
-    assert max(night) <= 23 and min(day) >= 40 and max(day) <= 48
-    assert dusk[-1] < min(day) and step <= 1, "a daylight change fades, never jumps"
+    night = run(0.0)
+    assert all(l["state"] and l["dimming"] <= 23 for l, _ in night) and max(d for _, d in night) <= 23
+    day = run(1.0)
+    assert all(l == {"state": False} for l, _ in day), "lamps off by day"
+    assert max(d for _, d in day) <= 18, "strip dim by day"
+    import music_sync.show as show_mod
+    tau, show_mod.TV_DAY_TAU_S = show_mod.TV_DAY_TAU_S, 2.0  # the real fade takes ~a minute; the clip is shorter
+    try:
+        dusk = run(1.0, [(10, 0.0)])
+        hover = run(1.0, [(8, 0.45), (12, 0.55), (16, 0.4), (20, 0.5)])
+    finally:
+        show_mod.TV_DAY_TAU_S = tau
+    assert dusk[0][0] == {"state": False} and dusk[-1][0]["state"] is True, "lamps come back as it gets dark"
+    steps = [abs(b[1] - a[1]) for a, b in zip(dusk, dusk[1:])]
+    assert max(steps) <= 1, "a daylight change fades, never jumps"
+    # light hovering around the switch point (between on at 0.3 and off at 0.5): no flicking
+    switches = sum(1 for a, b in zip(hover, hover[1:]) if (a[0]["state"]) != (b[0]["state"]))
+    assert switches == 0, f"lamps flicked {switches} times"
+    print(f"TV daylight: night strip {min(d for _, d in night)}..{max(d for _, d in night)}%, "
+          f"day strip {min(d for _, d in day)}..{max(d for _, d in day)}%, lamps off by day")
     print("TV daylight OK")
 
 

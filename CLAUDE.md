@@ -379,9 +379,19 @@ find). Testing takes over the TV screen, so ask first.
   SILENT_RMS (otherwise a paused song keeps the lights pulsing). On the mic (Spotify on the TV) room noise never goes
   silent and the mic gain rides up to 40×, so while the TV's Cast device (`TV_CAST` in .env) says paused, music sync
   feeds the show zeros and `mic_hops(hold=...)` freezes the gain. `tests.test_analysis` covers the pause.
-- TV mode follows daylight: `show.daylight(elevation, clouds)` (sun.sun, `weather.forecast_home` cloud_coverage;
-  0 below -6°, 1 from 10° up, halved by full cloud) moves the base from TV_BASE_DIM (15%, night) to TV_DAY_DIM (40%),
-  eased over TV_DAY_TAU_S. Nights must stay as subtle as before; unknown sun = night.
+- TV mode follows daylight: `show.daylight(elevation, clouds, lux)`, 0 (evening) to 1 (day), from
+  `sensor.outdoor_light` (lux: 800 → 0, 3000 → 1) when it has a number, else sun.sun and `weather.forecast_home`
+  cloud_coverage (0 below -6°, 1 from 10° up, halved by full cloud); eased over TV_DAY_TAU_S. By day the side lamps
+  (every show bulb not in TV_STRIPS, default light.tv_strip; `show.tv_lamps`) are OFF (`{"state": False}` frames;
+  off at daylight ≥ 0.5, back on at ≤ 0.3, a gap so dusk clouds don't flick them) and the strips (TV strip and the
+  cabinet strip, the last output) go from TV_BASE_DIM (15%) down to TV_DAY_STRIP_DIM (10%). The user asked for this
+  (2026-12-20): in daylight the lamps aren't needed. Nights must stay as subtle as before; unknown = night.
+- `sensor.outdoor_light` (core/outdoor.py, a core thread, live entity): global horizontal irradiance from Open-Meteo,
+  Met Office UK model (OUTDOOR_MODEL, default ukmo_seamless), × 120 lm/W = lux, every 10 min, for HA's home
+  location from /api/config rounded to 0.01° (never in the repo). Unavailable after 30 min without a reading. HA's
+  home location was 12 km off until 2026-12-20 (fixed via config/core/update); nothing uses presence yet
+  (binary_sensor.someone_home doesn't exist). The TV has a light sensor (GT4315 ALS, ~1 Hz, uncalibrated values) if
+  the room's own light is ever wanted; it would also see the lamps.
 - WiZ sockets: every `wizlight(ip)` opens its own UDP socket until `async_close()`, so go through `lights._ask`; and
   `find_wizlights` cancelled mid-wait never closes its socket on port 38899, so it runs under `asyncio.shield`. Both
   leaked until 2026-11-21 (~600 sockets; discovery then failed with "Address already in use" and no mode would start).

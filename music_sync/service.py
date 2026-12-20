@@ -45,7 +45,10 @@ COMMAND_EVENT = "music_sync_command"  # fired by the play/pause/skip scripts: {"
 TV = os.environ.get("TV_ENTITY", "media_player.smart_tv_pro")
 SUN = "sun.sun"  # elevation and cloud cover set how bright TV mode's glow is
 WEATHER = os.environ.get("WEATHER_ENTITY", "weather.forecast_home")
-WATCHED = (SWITCH, MODE, SENSITIVITY, LATENCY, COLOURS, TV, SUN, WEATHER)
+OUTDOOR = "sensor.outdoor_light"  # lux outside, from the core (core/outdoor.py); preferred over sun + clouds
+# TV mode: the lights that are strips (dim by day); every other bulb in the show is a side lamp (off by day)
+TV_STRIPS = [e.strip() for e in os.environ.get("TV_STRIPS", "light.tv_strip").split(",") if e.strip()]
+WATCHED = (SWITCH, MODE, SENSITIVITY, LATENCY, COLOURS, TV, SUN, WEATHER, OUTDOOR)
 MODES = ("auto", "calm", "party", "tv", "classic")
 ALBUM_ART, MUSIC_KEY = "Album art", "Music key"
 # TV apps that play music rather than video: TV mode gives these a real (auto) show instead of bias lighting.
@@ -68,6 +71,7 @@ class Controller:
         self.cast_state = ""
         self.sun_elevation: float | None = None
         self.clouds: float | None = None
+        self.outdoor_lux: float | None = None  # None: unavailable, use the sun and clouds
         self.mac_heard_at = 0.0
         self.now_playing = NowPlaying()
         self.session: asyncio.Task | None = None
@@ -149,6 +153,11 @@ class Controller:
             self.sun_elevation = (attrs or {}).get("elevation")
         elif entity_id == WEATHER:
             self.clouds = (attrs or {}).get("cloud_coverage")
+        elif entity_id == OUTDOOR:
+            try:
+                self.outdoor_lux = float(state)
+            except (TypeError, ValueError):
+                self.outdoor_lux = None
         elif entity_id == TV:
             self.tv_app = ((attrs or {}).get("app_id") or "") if state not in ("off", "unavailable", "unknown") else None
         elif entity_id == MODE and state in MODES:
@@ -203,6 +212,9 @@ class Controller:
             await lights.start()
             self.lights = lights
             analyzer, show = Analyzer(), Show(lights.outputs)
+            strips = {self.light_keys.get(e) for e in TV_STRIPS}
+            show.tv_lamps = {i for i, b in enumerate(lights.ordered) if b.mac not in strips}  # the cabinet strip,
+            # the last output, is never a lamp
             classic, classic_buf = BeatEngine(), []
             last_status = time.monotonic()
             log.info("music sync started with %d bulbs", len(lights.bulbs))
@@ -273,7 +285,7 @@ class Controller:
     def _step(self, samples, now, analyzer, show, classic, classic_buf, lights):
         """Analyse one hop and drive the bulbs. Returns the hop's RMS."""
         show.mode, show.latency_ms = self.show_mode, self.latency_ms
-        show.daylight = daylight(self.sun_elevation, self.clouds)
+        show.daylight = daylight(self.sun_elevation, self.clouds, self.outdoor_lux)
         # Album colours only while Spotify is actually what's playing; otherwise follow the music's key.
         use_art = self.colours == ALBUM_ART and self.now_playing.state == "playing"
         show.palette = self.now_playing.palette if use_art else []

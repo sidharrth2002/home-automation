@@ -274,8 +274,10 @@ Nothing is recorded; audio only lives in memory.
 <summary><b>TV mode and the desk lamp</b></summary>
 <br>
 
-**TV mode** is warm white between 2200 and 2700K at 15% after dark. In daylight it rises to as much as 40%, following
-the sun's height and the cloud cover, so the glow still shows in a bright room; changes fade in over about a minute. Loud scenes can push it up by at most 8 points over about 3
+**TV mode** is warm white between 2200 and 2700K at 15% after dark. While it's light outside the two side lamps stay
+off and the strips sit at their dimmest (10%); as it gets dark they come back, fading over about a minute, with a gap
+between off and on so clouds at dusk don't flick them. How light it is outside comes from `sensor.outdoor_light`: the
+sunlight reaching the ground at home in the Met Office's UK model (via Open-Meteo, clouds included), every 10 minutes. Loud scenes can push it up by at most 8 points over about 3
 seconds, and it settles back over about 8. It listens to the room, so it works with every app (Netflix too), and it
 never times out on quiet scenes. On the server it hears the TV itself: its own sound, exactly, for apps that allow it
 (Spotify, YouTube), or its far-field microphone for those that don't (Netflix). The TV app streams it to music sync

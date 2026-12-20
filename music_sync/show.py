@@ -31,16 +31,25 @@ SILENT_S = 0.5
 
 # TV mode is bias lighting, not a show: warm white, dim, and it only ever drifts.
 TV_BASE_DIM = 15  # percent, after dark
-TV_DAY_DIM = 40  # percent in full daylight: a 15% glow is invisible against a bright room
+# In daylight the room needs no help: the side lamps go off and the strips sit at their dimmest. The lamps have a
+# gap between going off and coming back on, so clouds passing at dusk don't flick them.
+TV_DAY_STRIP_DIM = 10  # percent, the strips in full daylight (WiZ's lowest)
+TV_LAMPS_OFF_AT = 0.5  # daylight at or above this: side lamps off (about 1,900 lux outside)
+TV_LAMPS_ON_AT = 0.3  # and back on at or below this (about 1,450 lux), as the light goes
 TV_DAY_TAU_S = 20.0  # daylight steps (sun updates, cloud cover) fade in instead of jumping
+DARK_LUX, LIGHT_LUX = 800, 3000  # outside: below DARK_LUX it's evening (daylight 0), from LIGHT_LUX it's day (1)
 TV_SWELL_DIM = 8  # loud scenes add at most this much
 TV_TEMP_K = (2200, 2700)  # warmer when the soundtrack is bass-heavy (explosions, score swells)
 TV_FADE_IN_S = 4.0
 TV_AGC_HALF_LIFE_S = 60.0  # slow, so a quiet scene stays dim instead of being re-normalised up
 
 
-def daylight(elevation: float | None, clouds: float | None = None) -> float:
-    """How bright it is outside, 0 (night) to 1: the sun from civil dusk (-6°) to 10° up, halved by full cloud."""
+def daylight(elevation: float | None, clouds: float | None = None, lux: float | None = None) -> float:
+    """How bright it is outside, 0 (evening) to 1 (day). From the measured-by-model light outside (lux,
+    sensor.outdoor_light: clouds included) when there is one; otherwise a guess from the sun, from civil dusk (-6°)
+    to 10° up, halved by full cloud."""
+    if lux is not None:
+        return min(1.0, max(0.0, (lux - DARK_LUX) / (LIGHT_LUX - DARK_LUX)))
     if elevation is None:
         return 0.0  # unknown: stay at the night level, the subtle one
     sun = min(1.0, max(0.0, (elevation + 6) / 16))
@@ -72,6 +81,8 @@ class Show:
         self.tv_bass = 0.0
         self.daylight = 0.0  # set by the service from sun.sun and the weather
         self.tv_day = None
+        self.tv_lamps: set[int] = set()  # outputs that are side lamps (off in daylight); the rest are strips
+        self.tv_lamps_off = False
         self.palette = []  # palette.Swatch list from album art; empty = use harmony hue
         self.palette_idx = 0
 
@@ -180,12 +191,21 @@ class Show:
             self.tv_day = self.daylight
         self.tv_day += (1 - math.exp(-dt / TV_DAY_TAU_S)) * (self.daylight - self.tv_day)
 
-        target = TV_BASE_DIM + (TV_DAY_DIM - TV_BASE_DIM) * self.tv_day + TV_SWELL_DIM * self.tv_level
+        if self.tv_lamps_off and self.tv_day <= TV_LAMPS_ON_AT:
+            self.tv_lamps_off = False
+        elif not self.tv_lamps_off and self.tv_day >= TV_LAMPS_OFF_AT:
+            self.tv_lamps_off = True
+        swell = TV_SWELL_DIM * self.tv_level
         fade = min(1.0, (now - self.tv_since) / TV_FADE_IN_S)
-        dimming = round(100 + (target - 100) * fade)  # ease down from full instead of snapping dark
         warm, cool = TV_TEMP_K
         temp = round((cool - (cool - warm) * min(1.0, self.tv_bass)) / 50) * 50
-        return [{"state": True, "temp": temp, "dimming": max(10, dimming)}] * self.n
+
+        def glow(target):
+            return {"state": True, "temp": temp, "dimming": max(10, round(100 + (target - 100) * fade))}  # eases down
+
+        lamp = {"state": False} if self.tv_lamps_off else glow(TV_BASE_DIM + swell)
+        strip = glow(TV_BASE_DIM + (TV_DAY_STRIP_DIM - TV_BASE_DIM) * self.tv_day + swell)
+        return [lamp if i in self.tv_lamps else strip for i in range(self.n)]
 
     def _render(self, f: Frame, now):
         p = self.profile
