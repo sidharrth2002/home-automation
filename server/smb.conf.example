@@ -5,7 +5,7 @@
    interfaces = 127.0.0.1 <server LAN IP>/24 <Tailscale IP>/32
    # if the Tailscale address ends in .0, interfaces= cannot take it: use "no" and let hosts allow do the limiting
    bind interfaces only = yes
-   hosts allow = 127. <LAN prefix, e.g. 192.168.1.> 100.64.0.0/10
+   hosts allow = 127. ::1 <LAN prefix, e.g. 192.168.1.> <LAN IPv6 /64> fe80::/10 100.64.0.0/10 fd7a:115c:a1e0::/48
    hosts deny = ALL
    map to guest = never
    server min protocol = SMB3
