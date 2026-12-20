@@ -27,8 +27,10 @@ services:
     secrets: [wireguard_private_key]  # gluetun reads /run/secrets/wireguard_private_key
     volumes:
       - ./data/gluetun:/gluetun
+      - ./media/gluetun-auth.toml:/gluetun/auth/config.toml:ro  # the core may read the tunnel's status, nothing more
     ports:
       - "8090:8090"  # qBittorrent's web page, published here since qBittorrent has no network of its own
+      - "127.0.0.1:8000:8000"  # gluetun's control server: up or not, and the country (core/torrents.py vpn_status)
     profiles: [media]
 
   qbittorrent:

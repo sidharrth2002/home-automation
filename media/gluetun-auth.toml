@@ -1,0 +1,7 @@
+# gluetun's control server (docker-compose.vpn.yml mounts this as /gluetun/auth/config.toml): the core reads whether
+# the tunnel is up and where it comes out. Read-only routes, and the port is published on this machine's loopback
+# only (127.0.0.1:8000), so no password. Nothing here can stop the VPN or change its settings.
+[[roles]]
+name = "core"
+routes = ["GET /v1/vpn/status", "GET /v1/publicip/ip", "GET /v1/portforward"]
+auth = "none"

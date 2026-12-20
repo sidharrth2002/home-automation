@@ -179,7 +179,8 @@ for other peers to connect in on; the core keeps qBittorrent listening on it (an
 2. On the server, with the key on the clipboard of the Mac:
    `pbpaste | ssh <server> 'umask 077; cat > ~/home-automation/data/secrets/wireguard_private_key'`
 3. `server/setup` (adds docker-compose.vpn.yml to COMPOSE_FILE and loads WireGuard at boot), then `./home up`.
-   `docker logs gluetun` should end with a forwarded port; the Hub's Downloads tile then says "via VPN".
+   `docker logs gluetun` should end with a forwarded port; the Hub's Downloads tile then says "VPN: <country>"
+   (amber "VPN reconnecting" while the tunnel is down, when downloads are held).
 
 VPN_COUNTRIES in .env picks where the tunnel comes out (default Netherlands,Switzerland; Proton's P2P servers only).
 If gluetun restarts, qBittorrent is left in its old network: server/selfcheck restarts qBittorrent after it.

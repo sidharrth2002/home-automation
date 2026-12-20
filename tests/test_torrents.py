@@ -227,12 +227,18 @@ def test_watch():
     with tempfile.TemporaryDirectory() as d:
         pf, ports = Path(d) / "forwarded_port", []
         T.listen_on = lambda self, p: ports.append(p)
-        w3 = torrents.Watch(lambda e, s, a: reported.append((e, s, a)), T(), fire=lambda *a: None, port_file=pf)
+        T.connection = lambda self: "firewalled"
+        vpn = {"up": True, "country": "Switzerland"}
+        w3 = torrents.Watch(lambda e, s, a: reported.append((e, s, a)), T(), fire=lambda *a: None,
+                            port_file=Path(d) / "none" / "forwarded_port", vpn=lambda **k: vpn)
         w3.tick()
-        assert ports == [] and reported[-1][2]["vpn"] is False
+        assert reported[-1][2]["vpn"] is None  # no VPN here
+        w3.port_file = pf
+        w3.tick()
+        assert ports == [] and reported[-1][2]["vpn"] == vpn
         pf.write_text("51234")
         w3.tick(), w3.tick()
-        assert ports == [51234] and reported[-1][2]["vpn"] is True
+        assert ports == [51234]
         os.utime(pf, (1, 1))  # gluetun wrote it again (reconnected), same number
         w3.tick()
         assert ports == [51234, 51234]
@@ -244,11 +250,27 @@ def test_watch():
     print("watch OK")
 
 
+def test_vpn_status():
+    base = torrents.gluetun_url()
+    answers = {f"{base}/v1/vpn/status": {"status": "running"},
+               f"{base}/v1/publicip/ip": {"public_ip": "203.0.113.9", "country": "Switzerland"}}
+    get = lambda url: answers[url]
+    assert torrents.vpn_status(get, "connected") == {"up": True, "country": "Switzerland"}
+    assert torrents.vpn_status(get, "disconnected")["up"] is False  # qBittorrent cut off: the tunnel dropped
+    answers[f"{base}/v1/vpn/status"] = {"status": "stopped"}
+    assert torrents.vpn_status(get) == {"up": False, "country": None}
+    def refused(url):
+        raise torrents.urllib.error.URLError("refused")
+    assert torrents.vpn_status(refused) == {"up": False, "country": None}  # gluetun down
+    print("vpn status OK")
+
+
 def main():
     test_parsing()
     with tempfile.TemporaryDirectory() as d:
         test_client_and_api(Path(d))
     test_watch()
+    test_vpn_status()
 
 
 if __name__ == "__main__":
