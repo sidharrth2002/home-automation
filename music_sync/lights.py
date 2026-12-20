@@ -67,6 +67,8 @@ def _similar(a: dict, b: dict | None) -> bool:
     """Close enough that sending would waste one of the bulb's few updates per second."""
     if b is None or ("temp" in a) != ("temp" in b):
         return False
+    if a.get("state") is False or b.get("state") is False:  # off (TV mode's side lamps by day)
+        return a == b
     if "temp" in a:
         return a == b
     return (abs(a["r"] - b["r"]) + abs(a["g"] - b["g"]) + abs(a["b"] - b["b"]) < 12
