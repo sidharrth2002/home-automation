@@ -185,6 +185,28 @@ for other peers to connect in on; the core keeps qBittorrent listening on it (an
 VPN_COUNTRIES in .env picks where the tunnel comes out (default Netherlands,Switzerland; Proton's P2P servers only).
 If gluetun restarts, qBittorrent is left in its old network: server/selfcheck restarts qBittorrent after it.
 
+### Away from home: Tailscale
+
+The tunnel (section 5) only carries the Hub and Home Assistant. Everything else stays on the home network on purpose:
+qBittorrent's page can add and delete files, and Cloudflare's terms don't allow streaming video through its free
+plan. From away (another country, mobile data) the phone and Mac reach the rest through Tailscale, a private network
+between your own devices; nothing is opened to the internet.
+
+```sh
+curl -fsSL https://tailscale.com/install.sh -o /tmp/ts.sh && sudo sh /tmp/ts.sh
+printf 'net.ipv4.ip_forward=1\nnet.ipv6.conf.all.forwarding=1\n' | sudo tee /etc/sysctl.d/99-tailscale.conf
+sudo sysctl -p /etc/sysctl.d/99-tailscale.conf   # NetworkManager handles the Wi-Fi's IPv6, so this doesn't break it
+sudo tailscale up --accept-dns=false --advertise-exit-node --hostname=homeserver --operator=$USER
+```
+
+- `--accept-dns=false`: Tailscale leaves the server's DNS alone (Docker copies it into the containers; DNS trouble
+  took Home Assistant offline for days in 2026-12).
+- Open the sign-in link it prints, then in the admin console: Machines → homeserver → Edit route settings → Use as
+  exit node. Install Tailscale on the phone and Mac with the same account.
+- Then, from anywhere: `ssh <user>@homeserver`, qBittorrent `http://homeserver:8090`, Jellyfin
+  `http://homeserver:8096`. Choosing homeserver as the exit node in the app makes the phone browse from home (UK
+  apps, banks); leave it off otherwise, it's slower from far away.
+
 ## Day to day
 
 | | |
