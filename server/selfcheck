@@ -1,5 +1,6 @@
 #!/bin/bash
-# Is the house answering? Run by home-selfcheck.timer every 2 minutes, as root. (Also: containers without DNS, the
+# Is the house answering? Run by home-selfcheck.timer every 2 minutes, as root. Also: back online by itself (Wi-Fi
+# restart, then reboot), and memory leaks (a service restarted). (Also: containers without DNS, the
 # mDNS name, integrations stuck retrying; see below.) On 2026-12-05 the server spent ~10
 # hours swapping, every service frozen, and nothing noticed. Now: Home Assistant not answering for 6 minutes ->
 # restart its container; for 12 minutes -> restart the machine (at most once in 6 hours, never in the first 20
@@ -82,6 +83,30 @@ fi
 
 up_s=$(cut -d. -f1 /proc/uptime)
 ((up_s < 1200)) && { echo 0 > "$STATE/fails"; exit 0; }  # still starting up
+
+# 4. Off the internet. Nobody can reach the house from away (Tailscale, the tunnel), and Wi-Fi is the only link (no
+#    cable here). 10 minutes without the internet: restart the Wi-Fi; 30: restart the machine (at most every 6 hours,
+#    shared with the reboot below). If it's the broadband itself that's down, neither helps, but neither hurts.
+if curl -s -m 10 -o /dev/null https://www.google.com/generate_204 || curl -s -m 10 -o /dev/null https://1.1.1.1; then
+  echo 0 > "$STATE/offline"
+else
+  off=$(( $(cat "$STATE/offline" 2>/dev/null || echo 0) + 1 ))
+  echo "$off" > "$STATE/offline"
+  log "no internet ($off checks in a row)"
+  wifi=$(ls /sys/class/net | grep -m1 '^wl')
+  if ((off == 5)) && [[ -n $wifi ]]; then
+    log "restarting the Wi-Fi ($wifi)"
+    ifdown --force "$wifi" >/dev/null 2>&1; sleep 2; ifup "$wifi" >/dev/null 2>&1
+  elif ((off >= 15)); then
+    last=$(cat "$STATE/last_reboot" 2>/dev/null || echo 0)
+    if (( $(date +%s) - last > 6 * 3600 )); then
+      date +%s > "$STATE/last_reboot"
+      log "no internet for 30 minutes: restarting the server"
+      systemctl reboot
+      exit 0
+    fi
+  fi
+fi
 
 if curl -s -m 20 -o /dev/null -w '%{http_code}' http://127.0.0.1:8123/manifest.json | grep -q '^200$'; then
   echo 0 > "$STATE/fails"
