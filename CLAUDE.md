@@ -631,9 +631,9 @@ find). Testing takes over the TV screen, so ask first.
   100.64.0.0/10 only, `bind interfaces only = no` (the Tailscale IP ends in .0, which interfaces= rejects); Bonjour via
   /etc/avahi/services/smb.service; password in the Mac Keychain (internet password, smb, homeserver/.local/IP). Template:
   server/smb.conf.example. Only the media library is shared (never data/secrets).
-  avahi announces IPv4 only (/etc/avahi/avahi-daemon.conf use-ipv6=no, publish-aaaa-on-ipv4=no): the Mac resolved
-  homeserver.local to the server's IPv6 first, and IPv6 between Wi-Fi clients doesn't get through the router, so
-  Finder said "connection failed" (and other tools waited for a timeout before falling back to IPv4).
+  Finder said "connection failed": the Mac connects over IPv6 (its global address), and hosts allow had only IPv4.
+  hosts allow now also has the LAN's IPv6 /64 (from the ISP: if it changes, update it), fe80::/10 and Tailscale's
+  fd7a:115c:a1e0::/48. avahi also announces IPv4 only (use-ipv6=no, publish-aaaa-on-ipv4=no in avahi-daemon.conf).
 - Memory (2026-12-20): every container has a mem_limit (docker-compose*.yml; applied live with `docker update`, so no
   restart was needed), and server/selfcheck SIGTERMs any `python -m <service>` above MEM_LIMIT_MB (default 1500; the
   supervisor restarts it) and notifies once per 6 h, except investments (notify only: a restart signs in to the

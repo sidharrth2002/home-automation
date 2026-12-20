@@ -222,9 +222,9 @@ sudo smbpasswd -a $USER
 ```
 
 For the sidebar, an avahi service file (`/etc/avahi/services/smb.service`, type `_smb._tcp`, port 445).
-If Finder says "connection failed": the Mac may be trying the server's IPv6 address, which this router doesn't pass
-between Wi-Fi clients. In /etc/avahi/avahi-daemon.conf set `use-ipv6=no` and `publish-aaaa-on-ipv4=no`, restart
-avahi-daemon, and wait a couple of minutes for the Mac to forget the old address.
+If Finder says "connection failed", look in /var/log/samba/log.smbd for "Denied connection from": the Mac often
+connects over IPv6, so `hosts allow` needs the home network's IPv6 range (`ip -6 addr show dev wlan0 scope global`,
+its first four groups + `::/64`) and `fe80::/10`, as well as the IPv4 one.
 
 ## Day to day
 
