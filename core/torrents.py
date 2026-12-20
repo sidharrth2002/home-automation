@@ -258,6 +258,29 @@ class Torrents:
         self.qbt.call("/api/v2/torrents/delete", {"hashes": h.lower(), "deleteFiles": "true" if files else "false"})
 
 
+JELLYFIN_SECRET = ROOT / "data" / "secrets" / "jellyfin.json"
+
+
+def jellyfin_scan():
+    """Have Jellyfin look at its folders now. Its own folder watching skips a library that was empty when it started
+    (Movies, before the first film), so a finished download could wait hours for the scheduled scan."""
+    try:
+        cred = json.loads(JELLYFIN_SECRET.read_text())
+    except (OSError, ValueError):
+        return  # no Jellyfin here
+    base = os.environ.get("JELLYFIN_URL", "http://127.0.0.1:8096").rstrip("/")
+    auth = 'MediaBrowser Client="home-automation", Device="core", DeviceId="home-core", Version="1"'
+
+    def post(path, body, token=None):
+        h = {"Content-Type": "application/json", "Authorization": auth + (f', Token="{token}"' if token else "")}
+        with urllib.request.urlopen(urllib.request.Request(base + path, json.dumps(body).encode(), h, method="POST"),
+                                    timeout=15) as r:
+            raw = r.read()
+            return json.loads(raw) if raw else None
+    token = post("/Users/AuthenticateByName", {"Username": cred["user"], "Pw": cred["password"]})["AccessToken"]
+    post("/Library/Refresh", {}, token)
+
+
 def fire(event: str, data: dict):
     req = urllib.request.Request(f"{ha_http()}/api/events/{event}", data=json.dumps(data).encode(), method="POST",
                                  headers={"Authorization": f"Bearer {os.environ.get('TOKEN', '')}",
@@ -293,10 +316,11 @@ class Watch:
     """Follows qBittorrent: reports sensor.torrents, keeps big downloads on the lock screen, says when one is done."""
 
     def __init__(self, report, torrents: Torrents | None = None, fire=fire, clock=time.monotonic,
-                 port_file: Path = PORT_FILE, vpn=vpn_status):
+                 port_file: Path = PORT_FILE, vpn=vpn_status, scan=jellyfin_scan):
         self.report, self.t, self.fire, self.clock = report, torrents or Torrents(), fire, clock
         self.port_file, self.port_seen = port_file, None  # (port, mtime) last given to qBittorrent
         self.vpn_check, self.vpn = vpn, None  # None: no VPN here (docker-compose.vpn.yml isn't in use)
+        self.scan = scan  # tells Jellyfin when a download has finished
         self.unfinished: set[str] = set()  # seen downloading since the core started (so a restart doesn't re-announce)
         self.live: dict[str, tuple[float, str]] = {}  # hash -> (last sent, message)
         self.down = False
@@ -344,6 +368,7 @@ class Watch:
             self.vpn = self.vpn_check(qbt_connection=self.t.connection())
         active = [t for t in items if t["state"] != "done"]
         self.report(ENTITY, len(active), self.attributes(items))
+        finished = False
         for t in items:
             h, tag = t["hash"], f"torrent-{t['hash'][:8]}"
             if t["state"] != "done":
@@ -361,6 +386,12 @@ class Watch:
                     self._send("home_live", {"tag": tag, "end": True})
                 self._send("home_notify", {"title": "Downloaded", "tag": tag,
                                            "message": f"{t['name'][:120]} ({_mb(t['size'])}) is in {t['folder']}/"})
+                finished = True
+        if finished:
+            try:
+                self.scan()
+            except Exception as e:
+                log.warning("couldn't ask Jellyfin to scan (%s)", e)
         gone = set(self.live) - {t["hash"] for t in items}
         for h in gone:  # removed while on the lock screen
             self.live.pop(h, None)

@@ -601,7 +601,9 @@ find). Testing takes over the TV screen, so ask first.
   that off. `Watch` (a thread in core serve, only where data/secrets/qbittorrent.json exists) reports
   `sensor.torrents` {items (rounded), speed, done_today, available} every 10 s while downloading (60 s idle), sends
   home_live for downloads of 500 MB or more (once a minute at most, ended when done or removed) and home_notify
-  "Downloaded" once per torrent seen unfinished since the core started. Hub and TV System health: a Downloads tile.
+  "Downloaded" once per torrent seen unfinished since the core started. Each tick with a finished download also POSTs Jellyfin's
+  /Library/Refresh (`jellyfin_scan`, user from data/secrets/jellyfin.json): Jellyfin's realtime monitor skips a library
+  folder that was empty when it started ("inaccessible or empty, skipping"), so Movies went unwatched until a restart. Hub and TV System health: a Downloads tile.
   The server's HA configuration.yaml (not in the repo) keeps sensor.torrents out of the recorder.
 - Help with legitimate use only (own media, public-domain / Creative Commons, Linux images); no piracy indexers or
   automated grabbing (Sonarr/Radarr/Prowlarr against pirate trackers; torrent-search MCPs over pirate sites, such as
