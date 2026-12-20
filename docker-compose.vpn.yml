@@ -12,6 +12,7 @@ services:
   gluetun:
     image: qmcgaw/gluetun:v3.41.3
     container_name: gluetun
+    mem_limit: 256m
     restart: unless-stopped
     cap_add: [NET_ADMIN]
     devices:

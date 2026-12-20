@@ -45,6 +45,32 @@ if [[ $g == true\ * && $q == true\ * && ${q#* } < ${g#* } ]]; then
   log "gluetun restarted after qBittorrent: restarting qBittorrent into its network"
   docker restart qbittorrent >/dev/null 2>&1
 fi
+# 3. A service that leaks memory: music sync grew to 5.3 GB on this 8 GB machine (2026-12-19) before earlyoom killed
+#    it; a few more like that and the server swaps until nothing answers. Any of the house's own services (python -m
+#    <name>, run by the home-stack supervisor) above MEM_LIMIT_MB gets a SIGTERM (it shuts down cleanly; music sync
+#    puts the lights back) and the supervisor starts it again. Never the investments service: a restart signs it in to
+#    the broker again, so it only gets a notification. The containers have their own limits (docker-compose.yml).
+MEM_LIMIT_MB=$(sed -n 's/^MEM_LIMIT_MB=//p' "$DIR/.env" 2>/dev/null); MEM_LIMIT_MB=${MEM_LIMIT_MB:-1500}
+for pid in $(pgrep -f "^$DIR/.venv/bin/python -m [a-z_.]+( |$)"); do
+  name=$(tr '\0' ' ' < /proc/$pid/cmdline 2>/dev/null | sed -n 's/.* -m \([a-z_.]*\).*/\1/p')
+  [[ -z $name || $name == stack ]] && continue
+  mb=$(( $(awk '/^VmRSS:/ {print $2}' /proc/$pid/status 2>/dev/null || echo 0) / 1024 ))
+  (( mb > MEM_LIMIT_MB )) || continue
+  if [[ $name == investments ]]; then
+    msg="investments is using ${mb} MB of memory; not restarted (it would sign in again)"
+  else
+    msg="$name grew to ${mb} MB of memory, so it was restarted before it could slow the server down"
+    kill -TERM "$pid"
+  fi
+  log "$msg"
+  note="$STATE/memory-$name"  # one notification per service per 6 hours
+  if [[ ! -f $note ]] || (( $(date +%s) - $(stat -c %Y "$note") > 21600 )); then
+    touch "$note"
+    tok=$(sed -n 's/^TOKEN=//p' "$DIR/.env" | tr -d "\"'")
+    curl -s -m 10 -o /dev/null -X POST http://127.0.0.1:8123/api/events/home_notify -H "Authorization: Bearer $tok" \
+      -H "Content-Type: application/json" -d "{\"title\": \"Home server\", \"tag\": \"memory-$name\", \"message\": \"$msg.\"}"
+  fi
+done
 # 2. After a Wi-Fi reconnect avahi can hear its own name echoed back, call it a conflict, become <host>-2.local and
 #    stay that way; the Mac's tools (bin/ha, music_sync, the MCP) look for <host>.local (2026-12-09 to -15).
 want="$(hostname -s).local"

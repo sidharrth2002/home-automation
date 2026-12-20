@@ -1,7 +1,10 @@
 services:
+  # mem_limit on each container (2026-12): one that runs away is killed and restarted by Docker on its own, instead of
+  # pushing the 8 GB server into swap until nothing answers (2026-12-05). Each is well above its normal use.
   homeassistant:
     image: ghcr.io/home-assistant/home-assistant:stable
     container_name: homeassistant
+    mem_limit: 2g  # restarted on its own if it outgrows this, instead of starving the server
     restart: unless-stopped
     environment:
       - TZ=Europe/London
@@ -15,6 +18,7 @@ services:
   telemetry:
     image: grafana/otel-lgtm:0.11.0
     container_name: telemetry
+    mem_limit: 1g  # restarted on its own if it outgrows this, instead of starving the server
     restart: unless-stopped
     environment:
       - TZ=Europe/London
@@ -37,6 +41,7 @@ services:
   cloudflared:
     image: cloudflare/cloudflared:2024.12.2
     container_name: cloudflared
+    mem_limit: 256m  # restarted on its own if it outgrows this, instead of starving the server
     restart: unless-stopped
     command: tunnel --no-autoupdate run
     environment:
@@ -54,6 +59,7 @@ services:
   qbittorrent:
     image: lscr.io/linuxserver/qbittorrent:5.3.0_v2.1.2-ls487
     container_name: qbittorrent
+    mem_limit: 1536m  # restarted on its own if it outgrows this, instead of starving the server
     restart: unless-stopped
     environment:
       - TZ=Europe/London
@@ -75,6 +81,7 @@ services:
   jellyfin:
     image: jellyfin/jellyfin:12.4
     container_name: jellyfin
+    mem_limit: 2g  # restarted on its own if it outgrows this, instead of starving the server
     restart: unless-stopped
     environment:
       - TZ=Europe/London
@@ -92,6 +99,7 @@ services:
   whisper:
     image: rhasspy/wyoming-whisper:3.8.1
     container_name: whisper
+    mem_limit: 2g  # restarted on its own if it outgrows this, instead of starving the server
     restart: unless-stopped
     # small: a short command in a couple of seconds on the server's Ryzen (base was quicker but heard "desk lamp" as
     # "Jess clamp"); the prompt primes it with the home's own words
@@ -107,6 +115,7 @@ services:
   piper:
     image: rhasspy/wyoming-piper:2.5.2
     container_name: piper
+    mem_limit: 512m  # restarted on its own if it outgrows this, instead of starving the server
     restart: unless-stopped
     command: --voice en_GB-jenny_dioco-medium --data-dir /data
     volumes:
