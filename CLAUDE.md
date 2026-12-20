@@ -624,6 +624,9 @@ find). Testing takes over the TV screen, so ask first.
   (keep it: DNS fragility), IPv4+IPv6 forwarding in /etc/sysctl.d/99-tailscale.conf. qBittorrent and Jellyfin stay off
   the Cloudflare tunnel (Cloudflare's terms on video; qBittorrent can delete files): away, they're reached over Tailscale.
 
+- Offline (2026-12-20): server/selfcheck counts 2-minute checks without the internet (generate_204, then 1.1.1.1);
+  5 → `ifdown --force/ifup` the Wi-Fi (ifupdown, /etc/network/interfaces; no NetworkManager), 15 → reboot (shares
+  last_reboot's 6 h limit). Only after 20 min of uptime, like the rest.
 - Memory (2026-12-20): every container has a mem_limit (docker-compose*.yml; applied live with `docker update`, so no
   restart was needed), and server/selfcheck SIGTERMs any `python -m <service>` above MEM_LIMIT_MB (default 1500; the
   supervisor restarts it) and notifies once per 6 h, except investments (notify only: a restart signs in to the
