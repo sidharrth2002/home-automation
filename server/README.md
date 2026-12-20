@@ -165,8 +165,24 @@ on the home network: neither goes through the tunnel.
 - Video the TV can't play as it is gets converted on the Ryzen's graphics: Jellyfin → Dashboard → Playback →
   Transcoding → Video Acceleration API (VAAPI), device `/dev/dri/renderD128`.
 - 256 GB fills quickly: a USB disk mounted at e.g. /srv/media, as MEDIA_DIR, before the first download.
-- Torrenting shows this home's IP address to everyone in the swarm. A VPN for qBittorrent alone (e.g. a gluetun
-  container in front of it) hides it; ask for one once you've picked a provider.
+- Torrenting shows this home's IP address to everyone in the swarm, unless qBittorrent goes through the VPN:
+
+### qBittorrent through Proton VPN (docker-compose.vpn.yml)
+
+Only qBittorrent uses the VPN; Home Assistant, the core, backups and the rest stay on the home connection. It shares
+a gluetun container's network, so if the tunnel drops its downloads pause rather than leak. Proton forwards one port
+for other peers to connect in on; the core keeps qBittorrent listening on it (and on the tunnel's interface only).
+
+1. Proton VPN **Plus** (the free plan doesn't allow P2P). account.proton.me → VPN → WireGuard configuration: any
+   name, platform GNU/Linux, **NAT-PMP (Port Forwarding)** on, any P2P server; create. Copy only the `PrivateKey`
+   value (the key works for every server; the config file says it expires in a year: renew it there).
+2. On the server, with the key on the clipboard of the Mac:
+   `pbpaste | ssh <server> 'umask 077; cat > ~/home-automation/data/secrets/wireguard_private_key'`
+3. `server/setup` (adds docker-compose.vpn.yml to COMPOSE_FILE and loads WireGuard at boot), then `./home up`.
+   `docker logs gluetun` should end with a forwarded port; the Hub's Downloads tile then says "via VPN".
+
+VPN_COUNTRIES in .env picks where the tunnel comes out (default Netherlands,Switzerland; Proton's P2P servers only).
+If gluetun restarts, qBittorrent is left in its old network: server/selfcheck restarts qBittorrent after it.
 
 ## Day to day
 

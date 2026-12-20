@@ -1,0 +1,44 @@
+# qBittorrent through a VPN (Proton VPN Plus, WireGuard): add it to COMPOSE_FILE in .env, after the others,
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.server.yml:docker-compose.vpn.yml
+# (server/setup does that once data/secrets/wireguard_private_key exists). Only qBittorrent goes through it: Home
+# Assistant, the core, backups and everything else stay on the home connection.
+#
+# qBittorrent shares gluetun's network: everything it sends goes through the tunnel, and if the tunnel drops,
+# gluetun's firewall blocks it (no leaks; downloads just pause). Proton forwards one port to us so other peers can
+# connect in; gluetun writes it to data/gluetun/forwarded_port and the core sets qBittorrent to listen on it
+# (core/torrents.py Watch.sync_port). The key: account.proton.me → VPN → WireGuard configuration, with
+# "NAT-PMP (Port Forwarding)" on; only its PrivateKey goes in data/secrets/wireguard_private_key (0600).
+services:
+  gluetun:
+    image: qmcgaw/gluetun:v3.41.3
+    container_name: gluetun
+    restart: unless-stopped
+    cap_add: [NET_ADMIN]
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    environment:
+      - TZ=Europe/London
+      - VPN_SERVICE_PROVIDER=protonvpn
+      - VPN_TYPE=wireguard
+      - SERVER_COUNTRIES=${VPN_COUNTRIES:-Netherlands,Switzerland}
+      - PORT_FORWARD_ONLY=on  # Proton's P2P servers, the ones that forward a port
+      - VPN_PORT_FORWARDING=on
+      - VPN_PORT_FORWARDING_STATUS_FILE=/gluetun/forwarded_port
+    secrets: [wireguard_private_key]  # gluetun reads /run/secrets/wireguard_private_key
+    volumes:
+      - ./data/gluetun:/gluetun
+    ports:
+      - "8090:8090"  # qBittorrent's web page, published here since qBittorrent has no network of its own
+    profiles: [media]
+
+  qbittorrent:
+    network_mode: service:gluetun
+    ports: !reset []  # no 6881 any more: peers reach it on the VPN's forwarded port
+    depends_on:
+      gluetun:
+        condition: service_healthy
+        restart: true
+
+secrets:
+  wireguard_private_key:
+    file: ./data/secrets/wireguard_private_key

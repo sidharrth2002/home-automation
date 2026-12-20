@@ -404,12 +404,13 @@ fun HealthCard(ctx: Ctx, connected: Boolean, calendars: Int, modifier: Modifier 
         fun JsonObject.d(k: String) = (this[k] as? JsonPrimitive)?.doubleOrNull ?: 0.0
         val size = active.sumOf { it.d("size") }; val got = active.sumOf { it.d("size") * it.d("progress") }
         val speed = t.num("speed") ?: 0.0
+        val vpn = if (t.bool("vpn") == true) " · via VPN" else "" // qBittorrent behind gluetun (docker-compose.vpn.yml)
         when {
-            t.state == "unavailable" -> Triple(Lvl.WARN, "Downloads", "qBittorrent isn't answering")
+            t.state == "unavailable" -> Triple(Lvl.WARN, "Downloads", "qBittorrent (or its VPN) isn't answering")
             active.isNotEmpty() -> Triple(Lvl.OK, "Downloads", "${active.size} downloading · ${if (size > 0) (got / size * 100).toInt() else 0}% · " +
-                if (speed >= 1048576) "%.1f MB/s".format(speed / 1048576) else "${(speed / 1024).toInt()} KB/s")
-            (t.num("done_today") ?: 0.0) > 0 -> Triple(Lvl.OK, "Downloads", "Idle · ${t.num("done_today")!!.toInt()} finished today")
-            else -> Triple(Lvl.OK, "Downloads", "Idle")
+                (if (speed >= 1048576) "%.1f MB/s".format(speed / 1048576) else "${(speed / 1024).toInt()} KB/s") + vpn)
+            (t.num("done_today") ?: 0.0) > 0 -> Triple(Lvl.OK, "Downloads", "Idle · ${t.num("done_today")!!.toInt()} finished today$vpn")
+            else -> Triple(Lvl.OK, "Downloads", "Idle$vpn")
         }
     }, ctx.s["sensor.bedside_dial"]?.let { d -> // the bedside box: its dial goes unavailable while the board is offline
         if (d.state == "unavailable") Triple(Lvl.WARN, "Bedside box", "Offline · unplugged, or off the Wi-Fi")
